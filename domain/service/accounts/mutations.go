@@ -334,7 +334,7 @@ func adminTransition(tx *gorm.DB, actorID int64, target *model.UserAccount, acti
 	if target.Status == model.AccountDeleted {
 		return nil, apperrors.ErrConflict
 	}
-	if target.Source == model.AccountSourceBlogExternal && (action == "reset-password" || (action == "role" && input.Role == model.RoleAdmin)) {
+	if target.Source == model.AccountSourceBlogExternal && (action == "delete" || action == "reset-password" || (action == "role" && input.Role == model.RoleAdmin)) {
 		return nil, apperrors.WithMessage(apperrors.ErrForbidden, "外部作者只用于署名")
 	}
 	if actorID == target.ID && (action == "ban" || action == "delete" || action == "role" || action == "reset-password") {

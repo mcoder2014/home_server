@@ -32,7 +32,7 @@
               <button class="tool" type="button" :disabled="publishing" aria-label="加粗所选文字" @click="format('bold')"><b aria-hidden="true">B</b> 加粗</button>
               <button class="tool" type="button" :disabled="publishing" aria-label="将当前行设为引用" @click="format('quote')"><i aria-hidden="true">“</i> 引用</button>
               <button class="tool photo" type="button" :disabled="publishing" @click="$refs.files.click()"><i aria-hidden="true">＋</i> 配图</button>
-              <input ref="files" type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden @change="addPhotos" />
+              <input ref="files" type="file" accept="image/jpeg,image/png,image/gif,image/webp,.jpg,.jpeg,.png,.gif,.webp" multiple hidden @change="addPhotos" />
             </div>
           </div>
           <aside v-if="photos.length" aria-label="当前文章的配图" class="contact">
@@ -84,7 +84,7 @@ export default {
       title: '', text: '', photos: [], visibility: 'authenticated', proof: false,
       editorMessage: '', editorError: false, lastAttempt: null, publishing: false,
       posts: [], cursor: '', canPublish: null, loading: false, listError: '', retryCursor: '',
-      listVersion: 0, changingID: '', visibilityError: '',
+      listVersion: 0, sessionVersion: 0, changingID: '', visibilityError: '',
     }
   },
   computed: {
@@ -111,6 +111,7 @@ export default {
     userID(next) {
       // A sign-in or logout in another tab changes who can read the in-memory timeline.
       this.listVersion++
+      this.sessionVersion++
       this.clearDraft()
       this.posts = []; this.cursor = ''; this.canPublish = null; this.loading = false
       this.listError = ''; this.editorMessage = ''; this.visibilityError = ''; this.changingID = ''; this.publishing = false
@@ -120,6 +121,7 @@ export default {
   created() { this.loadPage('') },
   beforeUnmount() {
     this.listVersion++
+    this.sessionVersion++
     for (const photo of this.photos) URL.revokeObjectURL(photo.url)
   },
   methods: {
@@ -150,6 +152,7 @@ export default {
       this.proof = value
       await this.$nextTick()
       const bar = this.$refs.toolbar
+      if (!bar) return
       const safeTop = document.querySelector('.app-header').getBoundingClientRect().bottom + 8
       if (bar.getBoundingClientRect().top < safeTop) window.scrollBy(0, bar.getBoundingClientRect().top - safeTop)
     },
@@ -161,11 +164,22 @@ export default {
     format(kind) {
       const field = this.$refs.body
       let start = field.selectionStart
-      const end = field.selectionEnd
+      let end = field.selectionEnd
       if (kind === 'bold') {
+        const lineStart = start === 0 ? 0 : field.value.lastIndexOf('\n', start - 1) + 1
+        if (start === end && field.value.startsWith('> ', lineStart) && start < lineStart + 2) {
+          start = lineStart + 2
+          end = start
+        }
         const value = field.value.slice(start, end) || '加粗文字'
-        field.setRangeText('**' + value + '**', start, end, 'end')
-        field.setSelectionRange(start + 2, start + 2 + value.length)
+        const firstPrefix = field.value.startsWith('> ', lineStart) ? Math.max(0, lineStart + 2 - start) : 0
+        const marked = value.split('\n').map((line, i) => {
+          const prefix = i === 0 ? firstPrefix : (line.startsWith('> ') ? 2 : 0)
+          const content = line.slice(prefix)
+          return content.trim() ? line.slice(0, prefix) + '**' + content + '**' : line
+        }).join('\n')
+        field.setRangeText(marked, start, end, 'select')
+        if (start === end) field.setSelectionRange(start + 2, start + 2 + value.length)
       } else {
         start = start === 0 ? 0 : field.value.lastIndexOf('\n', start - 1) + 1
         field.setRangeText('> ', start, start, 'end')
@@ -176,7 +190,8 @@ export default {
     addPhotos(event) {
       const files = Array.from(event.target.files)
       event.target.value = ''
-      const invalid = files.find(file => !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 8 * 1024 * 1024 || !file.size)
+      // Browsers may omit or generalize a valid image's MIME type. The server decodes the bytes.
+      const invalid = files.find(file => file.size > 8 * 1024 * 1024 || !file.size)
       const bytes = this.photos.reduce((total, photo) => total + photo.file.size, 0) + files.reduce((total, file) => total + file.size, 0)
       if (invalid || bytes >= 64 * 1024 * 1024) {
         this.editorError = true
@@ -200,36 +215,36 @@ export default {
       // A timeout may follow a committed create. Replay the same key until the draft actually changes.
       if (this.lastAttempt?.signature !== signature) this.lastAttempt = {signature, id: requestID()}
       payload.client_request_id = this.lastAttempt.id
-      const author = this.userID
+      const session = this.sessionVersion
       this.publishing = true
       this.editorMessage = ''
       try {
         await blogsApi.publish(payload, this.photos)
       } catch (error) {
-        if (this.userID === author) this.editorMessage = error.status === 413 ? '这篇文章超出上传限制，请减少正文或配图后重试。' : error.message
+        if (this.sessionVersion === session) this.editorMessage = error.status === 413 ? '这篇文章超出上传限制，请减少正文或配图后重试。' : error.message
         return
       } finally {
-        if (this.userID === author) this.publishing = false
+        if (this.sessionVersion === session) this.publishing = false
       }
-      if (this.userID !== author) return
+      if (this.sessionVersion !== session) return
       this.clearDraft()
       this.editorError = false; this.editorMessage = '文章已发布。'
       await this.loadPage('')
     },
     async changeVisibility(post, visibility) {
       if (this.changingID) return
-      const owner = this.userID
+      const session = this.sessionVersion
       this.changingID = post.id
       this.visibilityError = ''
       try {
         await blogsApi.setVisibility(post.id, visibility)
-        if (this.userID !== owner) return
+        if (this.sessionVersion !== session) return
         const current = this.posts.find(item => item.id === post.id)
         if (current) current.visibility = visibility
       } catch (error) {
-        if (this.userID === owner) this.visibilityError = error.message
+        if (this.sessionVersion === session) this.visibilityError = error.message
       } finally {
-        if (this.userID === owner) this.changingID = ''
+        if (this.sessionVersion === session) this.changingID = ''
       }
     },
   },

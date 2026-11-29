@@ -2,6 +2,7 @@ package blogs
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,7 +16,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -26,10 +26,10 @@ import (
 	"github.com/mcoder2014/home_server/domain/service/manuals"
 	apperrors "github.com/mcoder2014/home_server/errors"
 	"github.com/mcoder2014/home_server/utils"
+	"github.com/mcoder2014/home_server/utils/log"
 	_ "golang.org/x/image/webp"
 )
 
-var sourceName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}$`)
 var fileTypes = map[string]string{"jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif", "webp": "image/webp"}
 var imageDecoders = make(chan struct{}, 2)
 
@@ -50,7 +50,7 @@ func validIDPart(s string, limit int) bool {
 }
 
 func (k SourceKey) Valid() bool {
-	return sourceName.MatchString(k.Source) && validIDPart(k.User, 128) && validIDPart(k.Post, 191)
+	return accounts.ValidBlogSource(k.Source, k.User) && validIDPart(k.Post, 191)
 }
 
 func validateInput(in *Input, key *SourceKey) error {
@@ -70,7 +70,7 @@ func validateInput(in *Input, key *SourceKey) error {
 		}
 		return nil
 	}
-	if !key.Valid() || in.ClientRequestID != "" || in.Author == nil || in.PublishedAt == nil || in.SourceUpdatedAt == nil {
+	if in.ClientRequestID != "" || in.Author == nil || in.PublishedAt == nil || in.SourceUpdatedAt == nil {
 		return apperrors.ErrInvalid
 	}
 	in.Author.DisplayName = strings.TrimSpace(in.Author.DisplayName)
@@ -103,21 +103,30 @@ func readFile(header *multipart.FileHeader, limit int64) ([]byte, error) {
 	return raw, nil
 }
 
+// Limit concurrent full decodes while keeping file I/O outside the decoder slot.
+func photoContentType(raw []byte) (string, error) {
+	info, format, err := image.DecodeConfig(bytes.NewReader(raw))
+	kind, ok := fileTypes[format]
+	if err != nil || !ok || info.Width <= 0 || info.Height <= 0 || info.Width > manuals.MaxImagePixels/info.Height {
+		return "", apperrors.WithMessage(apperrors.ErrUnprocessable, "图片须为有效的 JPEG、PNG、GIF 或 WebP")
+	}
+	imageDecoders <- struct{}{}
+	defer func() { <-imageDecoders }()
+	_, _, err = image.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return "", apperrors.WithMessage(apperrors.ErrUnprocessable, "配图无法完整解码")
+	}
+	return kind, nil
+}
+
 func stageImage(owner int64, header *multipart.FileHeader) (Block, error) {
 	raw, err := readFile(header, MaxPhotoBytes)
 	if err != nil {
 		return Block{}, err
 	}
-	info, format, err := image.DecodeConfig(bytes.NewReader(raw))
-	kind, ok := fileTypes[format]
-	if err != nil || !ok || info.Width <= 0 || info.Height <= 0 || info.Width > manuals.MaxImagePixels/info.Height {
-		return Block{}, apperrors.WithMessage(apperrors.ErrUnprocessable, "图片须为有效的 JPEG、PNG、GIF 或 WebP")
-	}
-	imageDecoders <- struct{}{}
-	_, _, err = image.Decode(bytes.NewReader(raw))
-	<-imageDecoders
+	kind, err := photoContentType(raw)
 	if err != nil {
-		return Block{}, apperrors.WithMessage(apperrors.ErrUnprocessable, "配图无法完整解码")
+		return Block{}, err
 	}
 	id := utils.GenInt64ID()
 	conf := Storage()
@@ -130,14 +139,14 @@ func stageImage(owner int64, header *multipart.FileHeader) (Block, error) {
 
 // Prepare validates the request and stages referenced files before acquiring the owner's database lock.
 // An image can appear twice in a post. The multipart field and private file are read only once.
-func Prepare(in Input, key *SourceKey, owner int64, files map[string][]*multipart.FileHeader) (out *Prepared, err error) {
+func Prepare(ctx context.Context, in Input, key *SourceKey, owner int64, files map[string][]*multipart.FileHeader) (out *Prepared, err error) {
 	if err = validateInput(&in, key); err != nil {
 		return nil, err
 	}
 	p := &Prepared{Input: in}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, RemoveMedia(p.Keys))
+			removeMedia(ctx, p.Keys)
 		}
 	}()
 	used := make(map[string]bool)
@@ -211,9 +220,10 @@ func Prepare(in Input, key *SourceKey, owner int64, files map[string][]*multipar
 	return p, nil
 }
 
-func RemoveMedia(keys []string) error {
+// Orphaned files can be reconciled offline. Report cleanup failures without
+// changing the article result or exposing private storage keys in the log.
+func removeMedia(ctx context.Context, keys []string) {
 	conf := Storage()
-	var cleanupErr error
 	for _, key := range keys {
 		// OpenStoredFile validates the key and resolves it within this private root.
 		file, _, err := fileshare.OpenStoredFile(&conf, key)
@@ -231,9 +241,12 @@ func RemoveMedia(keys []string) error {
 				err = os.Remove(filepath.Dir(name))
 			}
 		}
-		if !errors.Is(err, os.ErrNotExist) {
-			cleanupErr = errors.Join(cleanupErr, err)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			var pathErr *os.PathError
+			if errors.As(err, &pathErr) {
+				err = pathErr.Err
+			}
+			log.Ctx(ctx).WithError(err).Warn("blog image cleanup incomplete")
 		}
 	}
-	return cleanupErr
 }

@@ -110,19 +110,28 @@ def query_primary(db, defaults_file, database):
         raise ValueError("MySQL defaults 文件必须由当前用户或 root 所有，仅属主可读写")
     command = ["mysql", "--defaults-file=" + str(defaults_file.absolute()), "--database=" + database,
                "--default-character-set=utf8mb4", "--quick", "--batch", "--raw", "--skip-column-names", "--skip-reconnect"]
-    with tempfile.TemporaryFile() as stderr, subprocess.Popen(
-            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr) as proc:
-        try:
-            proc.stdin.write(SNAPSHOT_SQL)
-            proc.stdin.close()
-            header = load_references(proc.stdout, db, database)
-            if proc.wait():
-                raise ValueError("mysql 未成功提交只读快照，请检查库名、SELECT 权限和连接")
+    with tempfile.TemporaryFile() as query, tempfile.TemporaryFile() as stderr:
+        query.write(SNAPSHOT_SQL)
+        query.seek(0)
+        with subprocess.Popen(command, stdin=query, stdout=subprocess.PIPE, stderr=stderr) as proc:
+            parse_error = None
+            try:
+                header = load_references(proc.stdout, db, database)
+            except ValueError as error:
+                parse_error = error
+            finally:
+                proc.stdout.close()
+            status = proc.wait()
+            if status:
+                # A MySQL error may contain hostnames, account names or source data.
+                stderr.seek(0)
+                code = re.search(rb"(?m)^ERROR ([0-9]{3,5})\b", stderr.read(4096))
+                if code or status > 0 or parse_error is None:
+                    detail = "，MySQL " + code[1].decode("ascii") if code else ""
+                    raise ValueError(f"mysql 未能完成只读快照（退出码 {status}{detail}），请检查连接、库名及 SELECT 权限")
+            if parse_error is not None:
+                raise parse_error
             return header
-        finally:
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait()
 
 
 def fingerprint(info):

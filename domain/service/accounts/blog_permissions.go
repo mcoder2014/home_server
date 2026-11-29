@@ -94,9 +94,6 @@ func changeUserPermission(tx *gorm.DB, actorID int64, target *model.UserAccount,
 	if target.Status == model.AccountDeleted || (key == model.PermissionLogin && target.Source == model.AccountSourceBlogExternal && input.Effect != "deny") {
 		return apperrors.ErrConflict
 	}
-	if input.Effect != "default" && input.Effect != "deny" {
-		return apperrors.ErrInvalid
-	}
 	denied, err := dal.BlogPermissionDenied(tx, target.ID, key)
 	if err != nil {
 		return err

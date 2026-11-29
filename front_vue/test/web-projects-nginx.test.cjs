@@ -102,6 +102,8 @@ test('blog imports and private images share the controlled blog routing at each 
         const body = locationBody(config, 'location ^~ /api/blogs/')
         assert.ok(body.includes('proxy_pass http://' + upstream + ';'))
         assert.match(body, /client_max_body_size 64m;/)
+        assert.match(body, /proxy_http_version 1\.1;/)
+        assert.match(body, /proxy_set_header Connection "";/)
         assert.match(body, /proxy_request_buffering off;/)
         assert.match(body, /proxy_cache off;/)
         assert.match(body, /add_header Cache-Control "no-store" always;/)

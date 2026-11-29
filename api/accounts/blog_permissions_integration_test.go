@@ -79,11 +79,18 @@ func TestHTTPBlogBindingKeepsSourceIdentityAndOwner(t *testing.T) {
 		t.Fatalf("external application owner: %v", err)
 	}
 	requireDenied(t, f.adminAction(admin, author, "login-permission", "PUT", map[string]interface{}{"effect": "default"}))
+	if response := f.adminAction(admin, author, "login-permission", "PUT", map[string]interface{}{"effect": "allow"}); response.Status != 400 {
+		t.Fatalf("invalid permission effect returned %d", response.Status)
+	}
+	if response := f.adminAction(admin, author, "delete", "POST", map[string]interface{}{}); response.Status != 403 {
+		t.Fatalf("deleting a bound author returned %d", response.Status)
+	}
 	requireDenied(t, f.adminAction(admin, author, "reset-password", "POST", map[string]interface{}{"generate_password": true}))
 	requireDenied(t, f.request("PUT", path, admin, input, map[string]string{"If-None-Match": "*"}))
 	input["application_id"] = foreign
 	requireDenied(t, f.request("PUT", path, admin, input, map[string]string{"If-Match": "1"}))
 	input["application_id"] = second
+	delete(input, "display_name")
 	rotated := requireSuccess(t, f.request("PUT", path, admin, input, map[string]string{"If-Match": "1"}))
 	if rotated["author_user_id"] != author || number(rotated["revision"]) != 2 {
 		t.Fatalf("rotation replaced author: %#v", rotated)
@@ -95,13 +102,18 @@ func TestHTTPBlogBindingKeepsSourceIdentityAndOwner(t *testing.T) {
 		t.Fatalf("previous app still authorized: %v", err)
 	}
 	got, err := dal.BlogImportAuthor(tx, "qieman", "007", number(member.ID), number(second))
-	if err != nil || got != number(author) {
-		t.Fatalf("rotated binding: %d %v", got, err)
+	if err != nil || got.ID != number(author) {
+		t.Fatalf("rotated binding for %s: %v", author, err)
 	}
 	var events int
 	if err = f.database.QueryRow("SELECT COUNT(*) FROM admin_audit_log WHERE action='bind-blog-author' AND target_id=?", author).Scan(&events); err != nil || events != 2 {
 		t.Fatalf("binding audit: %d %v", events, err)
 	}
+	requireSuccess(t, f.adminAction(admin, member.ID, "ban", "POST", map[string]interface{}{}))
+	if response := f.request("PUT", path, admin, input, map[string]string{"If-Match": "2"}); response.Status != 403 {
+		t.Fatalf("binding to an unavailable owner returned %d", response.Status)
+	}
+	requireSuccess(t, f.request("GET", "/api/auth/me", admin, nil, nil))
 }
 
 func TestHTTPLoginAndPublishingDecisionsAreIndependent(t *testing.T) {

@@ -42,27 +42,27 @@ func ReadBlogBinding(tx *gorm.DB, source, externalID string) (*model.BlogAuthorB
 
 // Called in the publishing transaction after its owner and application locks.
 // Binding updates take that same owner's lock and never move ownership.
-func BlogImportAuthor(tx *gorm.DB, source, externalID string, ownerID, appID int64) (int64, error) {
+func BlogImportAuthor(tx *gorm.DB, source, externalID string, ownerID, appID int64) (*model.UserAccount, error) {
 	b, err := ReadBlogBinding(tx, source, externalID)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if b == nil || b.OwnerUserID != ownerID || b.ApplicationID != appID {
-		return 0, apperrors.ErrForbidden
+		return nil, apperrors.ErrForbidden
 	}
 	author, err := QueryAccount(tx, b.AuthorUserID, true)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if author == nil || author.Source != model.AccountSourceBlogExternal || author.Status != model.AccountActive || author.MustChangePassword {
-		return 0, apperrors.ErrForbidden
+		return nil, apperrors.ErrForbidden
 	}
 	denied, err := BlogPermissionDenied(tx, b.AuthorUserID, model.PermissionLogin)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if !denied {
-		return 0, apperrors.ErrForbidden
+		return nil, apperrors.ErrForbidden
 	}
-	return b.AuthorUserID, nil
+	return author, nil
 }

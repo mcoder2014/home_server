@@ -113,7 +113,7 @@ func write(c *gin.Context) {
 		ginfmt.Fail(c, err)
 		return
 	}
-	prepared, err := blog.Prepare(input, key, p.UserID, files)
+	prepared, err := blog.Prepare(ctx, input, key, p.UserID, files)
 	if err != nil {
 		ginfmt.Fail(c, err)
 		return

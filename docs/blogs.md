@@ -4,7 +4,7 @@
 
 ## 自己写一篇
 
-1. 输入正文，标题可省略。选中文字点「加粗」，把光标放在要引用的行点「引用」。点「配图」可以一次选择多张图片，也可以只发图片。
+1. 输入正文，标题可省略。选中文字点「加粗」，跨段选中时逐段加粗，引用仍保留原排版。把光标放在要引用的行点「引用」。点「配图」可以一次选择多张图片，也可以只发图片。
 2. 点「看校样」检查正文、引用和图片的阅读效果。准备私人笔记时，把发布范围选为「仅自己可见」。默认范围是「登录用户可见」。
 3. 发布后在时间线查看。文章所有者可以在署名旁调整可见范围，原图和正文使用同一套权限。发文权限被暂停后仍可阅读，也可将自己的已有文章收为私有。
 
@@ -54,6 +54,8 @@ python3 gui/qieman_reader/reader.py update --target home-server --visibility own
 | HTTP 403 / 413 / 422 / 429 | 分别检查授权与绑定、上传体积、正文与图片引用、所有者篇数。失败的请求不推进采集进度。 |
 
 正常发布通过 `POST /api/blogs/posts` 使用本站会话、CSRF 和每份草稿独立的 `client_request_id`。列表 `GET /api/blogs/posts` 返回 `items`、`can_publish` 和 `next_cursor`。详情、原图和更改可见性的路径分别为 `GET /api/blogs/posts/{id}`、`GET /api/blogs/posts/{id}/images/{image_id}` 和 `PATCH /api/blogs/posts/{id}`。每篇可用段落、引用、加粗和有序配图。配图允许 JPEG、PNG、GIF、WebP，单图最多 8 MiB、4,000 万像素，JSON 最多 1 MiB，整个 multipart 请求最多 64 MiB。
+
+当导入版本落后于站内记录时，回执为 `unchanged` 并带有 `"source_newer": true`。这篇请求里的作者资料也被跳过，脚本可随下一篇当前版本的原帖提交资料。
 
 ## 启用、备份与回退
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -54,7 +55,8 @@ func GetBlogBinding(ctx context.Context, source, externalID string) (*model.Blog
 }
 
 // PutBlogBinding runs under the admin serialization row and the current app owner's
-// account lock. A retry/rebind can only reuse the existing author and owner.
+// account lock. Creation installs the external identity, binding and audit together.
+// A revision may rotate the app within its owner while preserving the author ID.
 func PutBlogBinding(ctx context.Context, actorID, actorVersion, revision int64, source, externalID string, input BlogBindingInput) (*model.BlogAuthorBinding, error) {
 	input.Reason = strings.TrimSpace(input.Reason)
 	input.DisplayName = strings.TrimSpace(input.DisplayName)
@@ -99,6 +101,10 @@ func PutBlogBinding(ctx context.Context, actorID, actorVersion, revision int64, 
 			return apperrors.ErrUnauthorized
 		}
 		if e = LockApplicationOwnerTx(tx, client.OwnerUserID, nil, false); e != nil {
+			// The administrator is authenticated. This failure belongs to the target app owner.
+			if errors.Is(e, apperrors.ErrUnauthorized) {
+				return apperrors.WithMessage(apperrors.ErrForbidden, "采集应用的所有者当前不可用")
+			}
 			return e
 		}
 		app, e := dal.LockApplicationByID(tx, input.ApplicationID)

@@ -161,7 +161,8 @@ func TestHTTPBlogImportRevisionsAndBan(t *testing.T) {
 	require.Equal(t, 200, f.request("GET", author["avatar_url"].(string), admin, nil, nil).Status)
 	require.Equal(t, "2024-12-03T02:30:00Z", view["published_at"])
 	require.Equal(t, "https://example.org/original/1", view["source_url"])
-	oldImage := object(view["body"].([]interface{})[0])["url"].(string)
+	oldBlock := object(view["body"].([]interface{})[0])
+	oldImage := oldBlock["url"].(string)
 	require.Equal(t, pic, f.request("GET", oldImage, admin, nil, nil).Raw)
 	require.Equal(t, "unchanged", requireSuccess(t, send(files))["status"])
 	requireSuccess(t, f.request("PATCH", pagePath, owner, map[string]string{"visibility": "owner"}, nil))
@@ -170,11 +171,23 @@ func TestHTTPBlogImportRevisionsAndBan(t *testing.T) {
 	payload["body"] = []map[string]string{{"type": "paragraph", "text": "修订正文"}}
 	require.Equal(t, 409, f.request("PUT", path, nil, payload, auth).Status)
 	payload["source_updated_at"] = "2024-12-05T01:00:00Z"
-	require.Equal(t, map[string]interface{}{"id": id, "status": "updated"}, requireSuccess(t, f.request("PUT", path, nil, payload, auth)))
+	// An unrelated directory entry prevents old-image directory cleanup after COMMIT.
+	oldDir := filepath.Join(f.conf.Blogs.StorageRoot, owner.ID, oldBlock["image_id"].(string))
+	require.NoError(t, os.WriteFile(filepath.Join(oldDir, "keep"), nil, 0600))
+	payload["body"] = []map[string]string{{"type": "paragraph", "text": "修订正文"}, {"type": "image", "file_ref": "new"}}
+	newPic := blogFixtureImage(t, 81)
+	require.Equal(t, map[string]interface{}{"id": id, "status": "updated"}, requireSuccess(t, send(map[string][]byte{"new": newPic})))
+	revised := requireSuccess(t, f.request("GET", pagePath, owner, nil, nil))
+	revisedParts := revised["body"].([]interface{})
+	require.Equal(t, "修订正文", object(revisedParts[0])["text"])
+	require.Equal(t, newPic, f.request("GET", object(revisedParts[1])["url"].(string), owner, nil, nil).Raw)
 	require.Equal(t, 404, f.request("GET", oldImage, owner, nil, nil).Status)
 	require.Equal(t, 404, f.request("GET", pagePath, admin, nil, nil).Status)
 	payload["source_updated_at"] = published
-	require.Equal(t, "unchanged", requireSuccess(t, f.request("PUT", path, nil, payload, auth))["status"])
+	payload["body"] = []map[string]string{{"type": "paragraph", "text": "旧正文"}}
+	stale := requireSuccess(t, f.request("PUT", path, nil, payload, auth))
+	require.Equal(t, "unchanged", stale["status"])
+	require.Equal(t, true, stale["source_newer"])
 	require.Equal(t, "修订", requireSuccess(t, f.request("GET", pagePath, owner, nil, nil))["title"])
 	requireSuccess(t, f.adminAction(admin, owner.ID, "blog-publish-permission", "PUT", map[string]interface{}{"effect": "deny"}))
 	require.Equal(t, 403, f.request("PUT", path, nil, payload, auth).Status)

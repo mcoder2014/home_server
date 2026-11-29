@@ -136,7 +136,14 @@ class BlogMediaGCTests(unittest.TestCase):
         token = json.loads(preview.stdout)["preview_sha256"]
         self.assertNotEqual(invoke("--apply", token).returncode, 0)
         env["TEST_MYSQL_STATUS"] = "2"
-        self.assertNotEqual(invoke("--writers-stopped", "--apply", token).returncode, 0)
+        failed = invoke("--writers-stopped", "--apply", token)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("退出码 2", failed.stderr)
+        binary.write_text('#!/bin/sh\necho "ERROR 1045 (28000): private-fixture-details" >&2\nexit 1\n')
+        failed = invoke()
+        self.assertIn("MySQL 1045", failed.stderr)
+        self.assertNotIn("private-fixture-details", failed.stderr)
+        binary.write_text('#!/bin/sh\ncat >/dev/null\ncat "$TEST_SNAPSHOT"\nexit "$TEST_MYSQL_STATUS"\n')
         env["TEST_MYSQL_STATUS"] = "0"
         data.write_bytes(self.good.removesuffix(b"END\n"))
         self.assertNotEqual(invoke("--writers-stopped", "--apply", token).returncode, 0)

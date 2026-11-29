@@ -65,8 +65,9 @@ type Input struct {
 }
 type SourceKey struct{ Source, User, Post string }
 type Receipt struct {
-	ID     int64  `json:"id,string"`
-	Status string `json:"status"`
+	ID          int64  `json:"id,string"`
+	Status      string `json:"status"`
+	SourceNewer bool   `json:"source_newer,omitempty"`
 }
 type PublicBlock struct {
 	Type    string `json:"type"`

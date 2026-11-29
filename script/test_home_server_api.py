@@ -6,6 +6,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import home_server_api as client
 
@@ -125,7 +126,6 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(transport.calls[1]["headers"]["Authorization"], f"Bearer {ACCESS_TOKEN}")
 
     def test_long_import_renews_token_before_sending_next_write(self):
-        from unittest.mock import patch
         token = client.Response(200, {}, json.dumps({
             "access_token": ACCESS_TOKEN, "token_type": "Bearer", "expires_in": 100,
         }).encode())
@@ -139,6 +139,23 @@ class RequestTest(unittest.TestCase):
         with patch.object(client.time, "monotonic", return_value=195):
             api.call("PUT", "/api/blogs/imports/example/a/posts/3")
         self.assertEqual([c["method"] for c in transport.calls], ["POST", "PUT", "PUT", "POST", "PUT"])
+
+    def test_supplied_bearer_does_not_inherit_an_sdk_token_deadline(self):
+        ok = client.Response(200, {}, b"{}")
+        issued = client.Response(200, {}, json.dumps({
+            "access_token": ACCESS_TOKEN, "token_type": "Bearer", "expires_in": 60,
+        }).encode())
+        transport = FakeTransport([ok, issued, ok])
+        api = client.HomeServerAPI(transport, client.Credentials(ACCESS_KEY, SECRET_KEY))
+        api.access_token = "first-caller-token"
+        api.call("GET", "/api/web-projects")
+        with patch.object(client.time, "monotonic", return_value=100):
+            api.exchange_token()
+        api.access_token = "replacement-caller-token"
+        with patch.object(client.time, "monotonic", return_value=1000):
+            api.call("GET", "/api/web-projects")
+        self.assertEqual([c["method"] for c in transport.calls], ["GET", "POST", "GET"])
+        self.assertEqual(transport.calls[-1]["headers"]["Authorization"], "Bearer replacement-caller-token")
 
     def test_http_transport_returns_redirect_without_following_or_forwarding_headers(self):
         connection = FakeConnection()

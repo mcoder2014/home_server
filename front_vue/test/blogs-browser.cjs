@@ -81,13 +81,22 @@ test('desktop and mobile publish the same proof, replay a lost response and keep
             assert.equal(await entries.first().getByRole('link').getAttribute('href'), 'https://example.org/notes/42')
             assert.equal(await entries.first().locator('header img').getAttribute('src'), '/api/account/avatars/30/1')
             await form.getByLabel('文章标题（可空）').fill('海边手记')
+            await body.fill('首段\n> 引文\n\n末段')
+            await body.evaluate(el => el.select())
+            await button('加粗所选文字').click()
+            assert.equal(await body.inputValue(), '**首段**\n> **引文**\n\n**末段**')
+            await button('看校样').click()
+            assert.deepEqual(await page.locator('#blog-proof strong').allTextContents(), ['首段', '引文', '末段'])
+            assert.equal(await page.locator('#blog-proof blockquote strong').textContent(), '引文')
+            await button('写作').click()
             await body.fill('一个段落\n第二行\n<strong>原样显示</strong>')
             await body.evaluate(el => el.setSelectionRange(0, 4))
             await button('加粗所选文字').click()
             await body.evaluate(el => { const i = el.value.indexOf('第二行'); el.setSelectionRange(i, i) })
             await button('将当前行设为引用').click()
             await page.getByLabel('发布可见范围').selectOption('owner')
-            await page.locator('input[type=file]').setInputFiles(['一.png', '二.png', '三.png'].map(name => ({name, mimeType: 'image/png', buffer: pixel})))
+            await page.locator('input[type=file]').setInputFiles(['一.png', '二.png', '三.png'].map((name, i) =>
+                ({name, mimeType: i === 0 ? 'application/octet-stream' : 'image/png', buffer: pixel})))
             await button('移除第 2 张配图').click()
             const position = await page.evaluate(() => {
                 const article = document.querySelector('.manuscript').getBoundingClientRect(), photo = document.querySelector('.contact').getBoundingClientRect()
@@ -137,5 +146,27 @@ test('desktop and mobile publish the same proof, replay a lost response and keep
         const disabled = await mount(browser, 390, {enabled: false})
         await disabled.getByText('文章收藏暂未开放').waitFor()
         await disabled.close()
+        const leaving = await mount(browser, 1440, {enabled: true, canPublish: true})
+        await leaving.getByLabel('正文', {exact: true}).fill('发布后离开页面')
+        let acknowledge, received
+        const pending = new Promise(resolve => { acknowledge = resolve })
+        const submitted = new Promise(resolve => { received = resolve })
+        let reads = 0
+        await leaving.route('**/api/blogs/posts', async route => {
+            if (route.request().method() === 'GET') { reads++; return route.fallback() }
+            received()
+            await pending
+            return route.fulfill({json: {code: 0, data: {id: '43', status: 'created'}}})
+        })
+        await leaving.getByRole('button', {name: '发布文章'}).click()
+        await submitted
+        await leaving.getByRole('link', {name: '网站首页'}).click()
+        await leaving.waitForURL(origin + '/')
+        const finished = leaving.waitForResponse(response => response.url().endsWith('/api/blogs/posts'))
+        acknowledge()
+        await finished
+        await leaving.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+        assert.equal(reads, 0, 'a completed write must not reload the timeline after leaving the page')
+        await leaving.close()
     } finally { await browser.close() }
 })

@@ -59,14 +59,8 @@ func lockWriter(ctx context.Context, tx *gorm.DB, p *utils.Principal, publish bo
 
 // syncAuthor runs only after the source/owner/application binding has been checked.
 // Preserve the avatar version on replays, so existing avatar URLs stay valid.
-func syncAuthor(tx *gorm.DB, id int64, name string, avatar []byte) error {
-	user, err := dal.QueryAccount(tx, id, true)
-	if err != nil {
-		return err
-	}
-	if user == nil || user.Status != model.AccountActive {
-		return apperrors.ErrForbidden
-	}
+func syncAuthor(tx *gorm.DB, user *model.UserAccount, name string, avatar []byte) error {
+	id := user.ID
 	changes := map[string]interface{}{}
 	if user.DisplayName != name {
 		changes["display_name"] = name
@@ -74,7 +68,7 @@ func syncAuthor(tx *gorm.DB, id int64, name string, avatar []byte) error {
 	if len(avatar) > 0 {
 		var current model.UserAvatar
 		if user.AvatarVersion != 0 {
-			err = tx.Table(dal.AccountAvatarTable).Select("content_blob").Where("user_id = ? AND version = ?", id, user.AvatarVersion).Take(&current).Error
+			err := tx.Table(dal.AccountAvatarTable).Select("content_blob").Where("user_id = ? AND version = ?", id, user.AvatarVersion).Take(&current).Error
 			if err != nil {
 				return err
 			}
@@ -82,7 +76,7 @@ func syncAuthor(tx *gorm.DB, id int64, name string, avatar []byte) error {
 		if !bytes.Equal(current.ContentBlob, avatar) {
 			version := user.Revision + 1
 			entry := model.UserAvatar{UserID: id, Version: version, ContentType: "image/jpeg", ContentBlob: avatar, ByteSize: uint32(len(avatar)), UpdateTime: time.Now()}
-			err = tx.Table(dal.AccountAvatarTable).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}}, DoUpdates: clause.AssignmentColumns([]string{"version", "content_type", "content_blob", "byte_size", "update_time"})}).Create(&entry).Error
+			err := tx.Table(dal.AccountAvatarTable).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}}, DoUpdates: clause.AssignmentColumns([]string{"version", "content_type", "content_blob", "byte_size", "update_time"})}).Create(&entry).Error
 			if err != nil {
 				return err
 			}
@@ -101,26 +95,31 @@ func syncAuthor(tx *gorm.DB, id int64, name string, avatar []byte) error {
 	return err
 }
 
+// Under the owner's lock, resolve an original request or source revision before
+// counting a new article. Revisions keep their ID and visibility. Replaced image
+// keys are returned to Write for removal only after the transaction commits.
 func upsert(tx *gorm.DB, p *utils.Principal, key *SourceKey, prepared *Prepared) (Receipt, []string, error) {
 	in := prepared.Input
+	var author *model.UserAccount
 	next := Post{OwnerUserID: p.UserID, AuthorUserID: p.UserID, Title: in.Title, Visibility: in.Visibility, SourceURL: in.SourceURL, ContentHash: prepared.Hash}
 	find := tx.Table(table).Select(postColumns)
 	if key == nil {
 		next.ClientRequestID = &in.ClientRequestID
 		find = find.Where("owner_user_id = ? AND client_request_id = ?", p.UserID, in.ClientRequestID)
 	} else {
-		id, err := dal.BlogImportAuthor(tx, key.Source, key.User, p.UserID, p.ApplicationID)
+		var err error
+		author, err = dal.BlogImportAuthor(tx, key.Source, key.User, p.UserID, p.ApplicationID)
 		if err != nil {
 			return Receipt{}, nil, err
 		}
-		next.AuthorUserID = id
+		next.AuthorUserID = author.ID
 		next.Source = &key.Source
 		next.ExternalUserID = &key.User
 		next.SourcePostID = &key.Post
 		version := in.SourceUpdatedAt.UnixMicro()
 		next.SourceUpdatedAt = &version
 		next.PublishedAt = in.PublishedAt.UnixMicro()
-		find = find.Where("author_user_id = ? AND source = ? AND source_post_id = ?", id, key.Source, key.Post)
+		find = find.Where("author_user_id = ? AND source = ? AND source_post_id = ?", author.ID, key.Source, key.Post)
 	}
 	var old Post
 	err := find.Take(&old).Error
@@ -133,20 +132,20 @@ func upsert(tx *gorm.DB, p *utils.Principal, key *SourceKey, prepared *Prepared)
 			return Receipt{}, nil, apperrors.ErrForbidden
 		}
 		if key != nil && *next.SourceUpdatedAt < *old.SourceUpdatedAt {
-			return Receipt{old.ID, "unchanged"}, nil, nil
+			return Receipt{ID: old.ID, Status: "unchanged", SourceNewer: true}, nil, nil
 		}
 		sameVersion := key == nil || *next.SourceUpdatedAt == *old.SourceUpdatedAt
 		if sameVersion && old.ContentHash != next.ContentHash {
 			return Receipt{}, nil, apperrors.ErrConflict
 		}
 	}
-	if key != nil {
-		if err = syncAuthor(tx.Session(&gorm.Session{Logger: logger.Discard}), next.AuthorUserID, in.Author.DisplayName, prepared.Avatar); err != nil {
+	if author != nil {
+		if err = syncAuthor(tx.Session(&gorm.Session{Logger: logger.Discard}), author, in.Author.DisplayName, prepared.Avatar); err != nil {
 			return Receipt{}, nil, err
 		}
 	}
 	if exists && (key == nil || *next.SourceUpdatedAt == *old.SourceUpdatedAt) {
-		return Receipt{old.ID, "unchanged"}, nil, nil
+		return Receipt{ID: old.ID, Status: "unchanged"}, nil, nil
 	}
 	encoded, err := json.Marshal(prepared.Blocks)
 	if err != nil {
@@ -167,7 +166,7 @@ func upsert(tx *gorm.DB, p *utils.Principal, key *SourceKey, prepared *Prepared)
 			}
 		}
 		err = articles.Where("id = ?", old.ID).Updates(map[string]interface{}{"title": next.Title, "body_json": next.BodyJSON, "published_at": next.PublishedAt, "source_updated_at": *next.SourceUpdatedAt, "source_url": next.SourceURL, "content_hash": next.ContentHash}).Error
-		return Receipt{old.ID, "updated"}, removed, err
+		return Receipt{ID: old.ID, Status: "updated"}, removed, err
 	}
 	var count int64
 	if err = tx.Table(table).Where("owner_user_id = ?", p.UserID).Count(&count).Error; err != nil {
@@ -181,7 +180,7 @@ func upsert(tx *gorm.DB, p *utils.Principal, key *SourceKey, prepared *Prepared)
 		next.PublishedAt = time.Now().UTC().UnixMicro()
 	}
 	err = articles.Create(&next).Error
-	return Receipt{next.ID, "created"}, nil, err
+	return Receipt{ID: next.ID, Status: "created"}, nil, err
 }
 
 // Write takes the same owner lock for originals and imports. Staged files belong
@@ -205,11 +204,13 @@ func Write(ctx context.Context, p *utils.Principal, key *SourceKey, prepared *Pr
 		committing = true
 		return nil
 	}, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
-	if (!committing && err != nil) || receipt.Status == "unchanged" {
-		err = errors.Join(err, RemoveMedia(prepared.Keys))
+	if committing && err != nil {
+		return receipt, err
 	}
-	if err == nil && receipt.Status == "updated" {
-		err = RemoveMedia(previous)
+	if err != nil || receipt.Status == "unchanged" {
+		removeMedia(ctx, prepared.Keys)
+	} else if receipt.Status == "updated" {
+		removeMedia(ctx, previous)
 	}
 	return receipt, err
 }
