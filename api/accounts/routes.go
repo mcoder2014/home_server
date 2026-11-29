@@ -61,14 +61,17 @@ func InitAuthRouter() error {
 	data.AddRoute(http.MethodGet, "/api/admin/users", admin, listUsers)
 	data.AddRoute(http.MethodPost, "/api/admin/users", admin, write, createUser)
 	data.AddRoute(http.MethodGet, "/api/admin/users/:id", admin, getUser)
+	data.AddRoute(http.MethodGet, "/api/admin/users/:id/permissions", admin, requireDatabase, getPermissions)
+	data.AddRoute(http.MethodGet, "/api/admin/blog-authors/:source/:external_id", admin, requireDatabase, getBlogBinding)
+	data.AddRoute(http.MethodPut, "/api/admin/blog-authors/:source/:external_id", admin, write, requireDatabase, putBlogBinding)
 	data.AddRoute(http.MethodGet, "/api/admin/users/:id/sessions", admin, requireDatabase, adminUserSessions)
 	// POST 动作依次提供封禁、恢复、删除、重置密码和踢出网站会话，均交由 changeUser 执行权限及版本校验。
 	for _, action := range []string{"ban", "unban", "delete", "reset-password", "logout-all", "reset-profile"} {
 		current := action
 		data.AddRoute(http.MethodPost, "/api/admin/users/:id/"+current, admin, write, func(c *gin.Context) { changeUser(c, current) })
 	}
-	// PUT 动作分别更新管理员身份、共享藏书权限和 WebDAV 读写权限，三种授权互不隐式继承。
-	for _, action := range []string{"role", "library-permission", "webdav-permission"} {
+	// 每项 PUT 仅变更一个角色或权限，使用目标账号的修订号检测冲突。
+	for _, action := range []string{"role", "library-permission", "webdav-permission", "login-permission", "blog-publish-permission"} {
 		current := action
 		data.AddRoute(http.MethodPut, "/api/admin/users/:id/"+current, admin, write, func(c *gin.Context) { changeUser(c, current) })
 	}

@@ -122,6 +122,9 @@ func Authenticate(ctx context.Context, key, password string) (*model.UserAccount
 	if user.Status != model.AccountActive {
 		return nil, apperrors.WithMessage(apperrors.ErrForbidden, "账号不可用，请联系管理员")
 	}
+	if err = checkLoginPermission(db.MasterDB().WithContext(ctx), user); err != nil {
+		return nil, err
+	}
 	if user.MustChangePassword && (user.PasswordExpiresAt == nil || !user.PasswordExpiresAt.After(time.Now())) {
 		return nil, apperrors.WithMessage(apperrors.ErrForbidden, "初始密码已过期，请联系管理员")
 	}
@@ -187,6 +190,9 @@ func Login(ctx context.Context, key, password string, metadata ...SessionMetadat
 // excess sessions in this same transaction before issuing the new token.
 // Temporary passwords only receive ten-minute password-change sessions.
 func issueSessionTx(tx *gorm.DB, user *model.UserAccount, metadata SessionMetadata) (string, *model.AccountSession, error) {
+	if err := checkLoginPermission(tx, user); err != nil {
+		return "", nil, err
+	}
 	policy := config.Runtime().AccountPolicy
 	if policy.MaxActiveSessions < 1 || policy.MaxActiveSessions > 100 {
 		return "", nil, apperrors.ErrDependency

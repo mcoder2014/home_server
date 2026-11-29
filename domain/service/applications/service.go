@@ -38,6 +38,7 @@ const (
 	ScopeManualsWrite     = "manuals:write"
 	ScopeFilesRead        = "files:read"
 	ScopeFilesWrite       = "files:write"
+	ScopeBlogsImport      = "blogs:import"
 
 	StatusEnabledName  = "enabled"
 	StatusDisabledName = "disabled"
@@ -62,6 +63,7 @@ var orderedScopes = []string{
 	ScopeManualsWrite,
 	ScopeFilesRead,
 	ScopeFilesWrite,
+	ScopeBlogsImport,
 }
 
 var readForWrite = map[string]string{

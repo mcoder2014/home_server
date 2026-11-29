@@ -124,6 +124,22 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(base64.b64decode(encoded), f"{ACCESS_KEY}:{SECRET_KEY}".encode())
         self.assertEqual(transport.calls[1]["headers"]["Authorization"], f"Bearer {ACCESS_TOKEN}")
 
+    def test_long_import_renews_token_before_sending_next_write(self):
+        from unittest.mock import patch
+        token = client.Response(200, {}, json.dumps({
+            "access_token": ACCESS_TOKEN, "token_type": "Bearer", "expires_in": 100,
+        }).encode())
+        ok = client.Response(200, {}, b"{}")
+        transport = FakeTransport([token, ok, ok, token, ok])
+        api = client.HomeServerAPI(transport, client.Credentials(ACCESS_KEY, SECRET_KEY))
+        with patch.object(client.time, "monotonic", return_value=100):
+            api.call("PUT", "/api/blogs/imports/example/a/posts/1")
+        with patch.object(client.time, "monotonic", return_value=150):
+            api.call("PUT", "/api/blogs/imports/example/a/posts/2")
+        with patch.object(client.time, "monotonic", return_value=195):
+            api.call("PUT", "/api/blogs/imports/example/a/posts/3")
+        self.assertEqual([c["method"] for c in transport.calls], ["POST", "PUT", "PUT", "POST", "PUT"])
+
     def test_http_transport_returns_redirect_without_following_or_forwarding_headers(self):
         connection = FakeConnection()
         transport = client.HTTPTransport(

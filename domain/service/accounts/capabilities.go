@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mcoder2014/home_server/domain/dal"
+	"github.com/mcoder2014/home_server/domain/db"
 	"github.com/mcoder2014/home_server/domain/model"
 	apperrors "github.com/mcoder2014/home_server/errors"
 	"github.com/mcoder2014/home_server/utils"
@@ -38,6 +39,9 @@ func CheckApplicationOwner(ctx context.Context, id int64, scopes []string) (*mod
 	if err = ValidateApplicationScopes(user, scopes); err != nil {
 		return nil, err
 	}
+	if err = checkLoginPermission(db.MasterDB().WithContext(ctx), user); err != nil {
+		return nil, err
+	}
 	return user, nil
 }
 
@@ -62,7 +66,10 @@ func LockApplicationOwnerTx(tx *gorm.DB, id int64, scopes []string, requireEnabl
 	if user != nil && len(authVersions) > 0 && authVersions[0] > 0 && user.AuthVersion != authVersions[0] {
 		return apperrors.ErrUnauthorized
 	}
-	return ValidateApplicationScopes(user, scopes)
+	if err = ValidateApplicationScopes(user, scopes); err != nil {
+		return err
+	}
+	return checkLoginPermission(tx, user)
 }
 
 // RequireApplicationSnapshotTx must run after configuration and owner locks.

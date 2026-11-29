@@ -204,6 +204,7 @@ export default {
       },
       statusText: {enabled: '已启用', disabled: '已停用', revoked: '已永久吊销'},
       scopeOptions: [
+        {name: 'blogs:import', resource: 'blogs', action: 'import', label: '文章收藏 · 导入', description: '为已绑定的来源作者导入及更新原帖'},
         {name: 'web-comments:read', resource: 'web-comments', action: 'read', label: '网页评论 · 读取', description: '读取可见网页的评论与历史'},
         {name: 'web-comments:write', resource: 'web-comments', action: 'write', label: '网页评论 · 写入', description: '创建、回复、解决和重开评论'},
         {name: 'web-projects:read', resource: 'web-projects', action: 'read', label: '网页托管 · 读取', description: '查看托管内容与版本'},
@@ -225,6 +226,7 @@ export default {
       const user = this.$store.state.userInfo
       return this.scopeOptions.filter(option => {
         if (this.form.scopes.includes(option.name)) return true
+        if (option.resource === 'blogs') return this.$store.state.modules?.blogs === true
         if (option.resource === 'library') return user?.library_enabled && user?.capabilities?.library !== false
         if (option.resource === 'manuals') return this.$store.state.modules?.manuals === true && user?.capabilities?.manuals !== false
         if (option.resource === 'webdav') return user?.webdav_permission !== 'none' && user?.capabilities?.webdav !== false && (option.action === 'read' || user?.webdav_permission === 'write')

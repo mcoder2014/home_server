@@ -23,9 +23,9 @@ const AvatarInputLimit = 2 << 20
 
 var avatarDecoders = make(chan struct{}, 2)
 
-// normalizeAvatar bounds decoder work, rejects unsupported/animated images, then
+// NormalizeAvatar bounds decoder work, rejects unsupported/animated images, then
 // crops and reencodes pixels to discard metadata and untrusted input bytes.
-func normalizeAvatar(raw []byte) ([]byte, error) {
+func NormalizeAvatar(raw []byte) ([]byte, error) {
 	if len(raw) == 0 || len(raw) > AvatarInputLimit {
 		return nil, apperrors.ErrInvalid
 	}
@@ -91,7 +91,7 @@ func UpdateAvatar(ctx context.Context, token string, revision int64, raw []byte,
 	var normalized []byte
 	var err error
 	if !remove {
-		normalized, err = normalizeAvatar(raw)
+		normalized, err = NormalizeAvatar(raw)
 		if err != nil {
 			return nil, err
 		}

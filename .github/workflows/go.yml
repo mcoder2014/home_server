@@ -40,6 +40,7 @@ jobs:
         CREATE DATABASE home_server_accounts_migration_test_ci;
         CREATE DATABASE home_server_account_sessions_test_ci;
         CREATE DATABASE home_server_accounts_runtime_test;
+        CREATE DATABASE home_server_storage_isolation_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
         CREATE DATABASE home_server_analytics_test_ci;
         CREATE DATABASE home_server_readcache_test_ci;
         CREATE DATABASE home_server_manuals_test_ci CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -49,6 +50,7 @@ jobs:
         GRANT ALL ON home_server_accounts_migration_test_ci.* TO 'home_server_ci'@'%';
         GRANT ALL ON home_server_account_sessions_test_ci.* TO 'home_server_ci'@'%';
         GRANT ALL ON home_server_accounts_runtime_test.* TO 'home_server_ci'@'%';
+        GRANT ALL ON home_server_storage_isolation_test.* TO 'home_server_ci'@'%';
         GRANT ALL ON home_server_analytics_test_ci.* TO 'home_server_ci'@'%';
         GRANT ALL ON home_server_readcache_test_ci.* TO 'home_server_ci'@'%';
         GRANT ALL ON home_server_manuals_test_ci.* TO 'home_server_ci'@'%';
@@ -80,7 +82,12 @@ jobs:
         HOME_SERVER_READ_CACHE_TEST_DSN: 'home_server_ci:ci-isolated-tests@tcp(127.0.0.1:3306)/home_server_readcache_test_ci?parseTime=true'
         MANUALS_TEST_DSN: 'home_server_ci:ci-isolated-tests@tcp(127.0.0.1:3306)/home_server_manuals_test_ci?parseTime=true'
         FILE_SHARING_TEST_DSN: 'home_server_ci:ci-isolated-tests@tcp(127.0.0.1:3306)/home_server_file_sharing_test_ci?parseTime=true'
-      run: go test -v ./config ./api/accounts ./api/webprojects ./api/manuals ./api/fileshare ./api/applications ./api/auth ./api/middleware ./api/passport ./api/webdav ./app/... ./domain/model ./domain/repository/... ./domain/service/accounts ./domain/service/manuals ./domain/service/fileshare ./domain/service/resourcepasswords ./domain/service/webprojects ./domain/service/webcomments ./domain/service/applications ./domain/service/passport ./domain/service/rsa ./internal/accountsmigrate ./cmd/accounts-migrate ./cmd/accounts-maintain ./utils ./utils/md ./utils/log ./utils/ginfmt ./utils/cache ./domain/service/webanalytics
+      run: go test -v ./config ./api/accounts ./api/blogs ./api/webprojects ./api/manuals ./api/fileshare ./api/applications ./api/auth ./api/middleware ./api/passport ./api/webdav ./app/... ./domain/model ./domain/repository/... ./domain/service/accounts ./domain/service/manuals ./domain/service/fileshare ./domain/service/resourcepasswords ./domain/service/webprojects ./domain/service/webcomments ./domain/service/applications ./domain/service/passport ./domain/service/rsa ./internal/accountsmigrate ./cmd/accounts-migrate ./cmd/accounts-maintain ./utils ./utils/md ./utils/log ./utils/ginfmt ./utils/cache ./domain/service/webanalytics
+
+    - name: Test startup migrations and private storage isolation
+      env:
+        HOME_SERVER_STORAGE_ISOLATION_TEST_DSN: 'home_server_ci:ci-isolated-tests@tcp(127.0.0.1:3306)/home_server_storage_isolation_test?parseTime=true'
+      run: go test -count=1 ./domain/service -run 'TestInit(StorageIsolation|BlogStorageAndMigration)$'
 
     - name: Test isolated DAL cache bindings
       env:
@@ -92,6 +99,9 @@ jobs:
 
     - name: Test AI API client
       run: python3 script/test_home_server_api.py -v
+
+    - name: Test offline blog image reconciliation
+      run: python3 -m unittest -v script.test_blog_media_gc
 
     - name: Test web hosting skill over isolated HTTPS
       run: python3 script/test_web_hosting_skill.py -v

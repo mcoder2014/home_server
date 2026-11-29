@@ -1,0 +1,20 @@
+CREATE TABLE blog_posts (
+    id BIGINT NOT NULL PRIMARY KEY,
+    owner_user_id BIGINT NOT NULL,
+    author_user_id BIGINT NOT NULL,
+    title VARCHAR(255) NOT NULL DEFAULT '',
+    body_json MEDIUMTEXT NOT NULL,
+    visibility VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    published_at BIGINT NOT NULL COMMENT 'source publication time, Unix microseconds',
+    client_request_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    source VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    external_user_id VARCHAR(128) COLLATE utf8mb4_bin NULL,
+    source_post_id VARCHAR(191) COLLATE utf8mb4_bin NULL,
+    source_url TEXT NOT NULL,
+    source_updated_at BIGINT NULL COMMENT 'source revision time, Unix microseconds',
+    content_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    UNIQUE KEY uk_blog_owner_request (owner_user_id, client_request_id),
+    UNIQUE KEY uk_blog_source_post (author_user_id, source, source_post_id),
+    KEY idx_blog_visibility_time (visibility, published_at, id),
+    KEY idx_blog_owner_visibility_time (owner_user_id, visibility, published_at, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Original and imported blog posts';

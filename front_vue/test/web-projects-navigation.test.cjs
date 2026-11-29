@@ -63,6 +63,8 @@ test('limits login redirects to known application pages and project content path
     assert.equal(normalizeInternalRedirect('/web-projects/%5cevil'), '/')
     assert.equal(normalizeInternalRedirect('/web-projects/%0anext'), '/')
     assert.equal(normalizeInternalRedirect('/book/list'), '/book/list')
+    assert.equal(normalizeInternalRedirect('/blogs'), '/blogs')
+    assert.equal(normalizeInternalRedirect('/blogs-other'), '/')
     assert.equal(normalizeInternalRedirect('/account/security'), '/account/security')
     assert.equal(normalizeInternalRedirect('/admin/config'), '/admin/config')
     assert.equal(normalizeInternalRedirect('/invitations'), '/invitations')

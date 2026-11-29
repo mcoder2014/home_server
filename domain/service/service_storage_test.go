@@ -39,19 +39,19 @@ func storageIsolationDatabase(t *testing.T) *gorm.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = connection.Close() })
-	for _, table := range []string{"user_account", "site_config_current", "site_config_history", "site_runtime_state"} {
+	for _, table := range []string{"blog_posts", "user_permission_overrides", "user_account", "site_config_current", "site_config_history", "site_runtime_state"} {
 		if err := database.Exec("DROP TABLE IF EXISTS " + table).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"20260913_accounts.sql", "20260913_runtime_config.sql"} {
+	for _, name := range []string{"20260913_accounts.sql", "20260917_account_center.sql", "20260913_runtime_config.sql"} {
 		raw, err := migrations.SQL.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
 		}
 		statements := strings.Split(string(raw), ";")
-		if name == "20260913_accounts.sql" {
-			statements = statements[:1] // Only the account table is needed for startup.
+		if name != "20260913_runtime_config.sql" {
+			statements = statements[:1] // The startup reader selects the account table and its avatar_version column.
 		}
 		for _, statement := range statements {
 			if strings.TrimSpace(statement) != "" {
@@ -76,6 +76,45 @@ func storageIsolationDatabase(t *testing.T) *gorm.DB {
 		}
 	}
 	return database
+}
+
+func TestInitBlogStorageAndMigration(t *testing.T) {
+	database := storageIsolationDatabase(t)
+	before := config.Global()
+	t.Cleanup(func() { config.SetGlobalConfig(before) })
+	root := t.TempDir()
+	conf := config.Config{IdentitySource: "database", ConfigSource: "database"}
+	conf.WebDAV.SharePath = filepath.Join(root, "shared")
+	conf.WebProjects.StorageRoot = filepath.Join(root, "web")
+	conf.WebProjects.SiteOrigin = "https://home.example.com"
+	conf.Blogs = config.BlogsConfig{Enabled: true, StorageRoot: filepath.Join(root, "blog")}
+	if err := os.Mkdir(conf.WebDAV.SharePath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	config.SetGlobalConfig(conf)
+	for _, step := range []struct{ migration, missing string }{
+		{"20261129_user_permissions.sql", "权限迁移"},
+		{"20261129_blog_posts.sql", "blogs post migration"},
+	} {
+		if err := Init(&conf); err == nil || !strings.Contains(err.Error(), step.missing) {
+			t.Fatalf("missing %s: %v", step.migration, err)
+		}
+		ddl, err := migrations.SQL.ReadFile(step.migration)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := database.Exec(string(ddl)).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	conf.Blogs.StorageRoot = conf.WebDAV.SharePath
+	if err := Init(&conf); err == nil || !strings.Contains(err.Error(), "must not overlap") {
+		t.Fatalf("shared folder cannot host blog images: %v", err)
+	}
+	conf.Blogs.StorageRoot = filepath.Join(root, "blog")
+	if err := Init(&conf); err != nil {
+		t.Fatalf("separate private blog directory: %v", err)
+	}
 }
 
 // TestInitStorageIsolation 覆盖目录嵌套、相同路径和符号链接，验证服务启动的存储隔离及数据库动态启用兼容性。

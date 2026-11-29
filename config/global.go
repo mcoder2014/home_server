@@ -52,7 +52,14 @@ type Config struct {
 	WebProjects WebProjectsConfig `json:"web_projects" yaml:"web_projects"`
 	Manuals     ManualsConfig     `json:"manuals" yaml:"manuals"`
 	FileSharing FileSharingConfig `json:"file_sharing" yaml:"file_sharing"`
+	Blogs       BlogsConfig       `json:"blogs" yaml:"blogs"`
 	Auth        AuthConfig        `json:"auth" yaml:"auth"`
+}
+
+// BlogsConfig keeps article images in a private directory separate from shared files.
+type BlogsConfig struct {
+	Enabled     bool   `json:"enabled" yaml:"enabled"`
+	StorageRoot string `json:"storage_root" yaml:"storage_root"`
 }
 
 // AuthConfig controls machine credentials and the common browser session origin.

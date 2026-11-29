@@ -88,3 +88,22 @@ test('account proxy additions preserve the existing WebDAV transport', () => {
     assert.match(body, /proxy_set_header Host \$http_host;/)
     assert.doesNotMatch(body, /proxy_set_header Authorization|auth_basic|limit_except/)
 })
+
+// A large import crosses both proxies. A smaller limit on either side rejects
+// a valid multi-image article before the application can validate its files.
+test('blog imports and private images share the controlled blog routing at each hop', () => {
+    const snippet = fs.readFileSync(path.join(__dirname, '../../config/nginx/blogs_locations.conf'), 'utf8')
+    assert.match(frontendConfig, /include \/etc\/home_server\/locations\/blogs_locations\.conf;/)
+    const examples = [[snippet, '127.0.0.1:18080']]
+    for (const [file, upstream] of [['gateway-api.conf', '192.0.2.10:18080'], ['gateway-frontend.conf', '192.0.2.10:18081']]) {
+        examples.push([fs.readFileSync(path.join(__dirname, '../../deploy/pi', file), 'utf8'), upstream])
+    }
+    for (const [config, upstream] of examples) {
+        const body = locationBody(config, 'location ^~ /api/blogs/')
+        assert.ok(body.includes('proxy_pass http://' + upstream + ';'))
+        assert.match(body, /client_max_body_size 64m;/)
+        assert.match(body, /proxy_request_buffering off;/)
+        assert.match(body, /proxy_cache off;/)
+        assert.match(body, /add_header Cache-Control "no-store" always;/)
+    }
+})

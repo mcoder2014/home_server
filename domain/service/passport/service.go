@@ -32,6 +32,9 @@ func GetService() Service {
 
 func Init(conf *config.Config) error {
 	if conf.IdentitySource == "database" {
+		if err := accounts.InitLoginPermissions(context.Background()); err != nil {
+			return err
+		}
 		if _, err := accounts.ListActiveUsers(context.Background()); err != nil {
 			return err
 		}
