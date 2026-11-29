@@ -18,13 +18,14 @@
 | 4. 回填历史 | 采集者 | 脚本从新到旧传入档案。每篇得到成功回执才记进度。中途退出可重跑同一命令。 |
 | 5. 复习和补收 | 采集者 | 在时间线顺着日期对读同一话题，把自己的判断写成一篇新笔记。以后手动运行更新命令，补入新帖及来源修订。 |
 
-在 `life_tools` 工作目录下，下面三条命令分别用于试传、回填本机档案和日常补收。先设置 `CQ_HOME_SERVER_BASE_URL`、`PYTHONPATH` 与凭证文件路径，在第一条命令中把 `POST_ID` 替换为真实原帖编号。首次在线采集使用本机已登录的 Chrome 取得作者头像。发现需要读取的正文时，按本机导入页提示从且慢复制该页，返回导入页粘贴。完整设置和离线头像说明见 [且慢采集器](https://github.com/mcoder2014/life_tools/blob/master/docs/gui/qieman_reader.md)。
+在 `life_tools` 工作目录设置 `CQ_HOME_SERVER_BASE_URL`、`CQ_HOME_SERVER_CREDENTIALS_FILE` 和指向 Home Server 的 `script` 目录的 `PYTHONPATH`。首次运行第一条命令，在采集用 Chrome 中登录且慢，确认可读原帖后退出该 Chrome。以后运行第二条命令，脚本会自动翻页并补收新增和修订，上传后在本站阅读。[且慢采集 skill 与配置说明](https://github.com/mcoder2014/life_tools/blob/master/skills/qieman-sync/SKILL.md)
 
 ```sh
-python3 gui/qieman_reader/reader.py update --target home-server --post-id "$POST_ID" --visibility owner --credentials-file "$BLOG_CREDENTIALS"
-python3 gui/qieman_reader/reader.py update --target home-server --archive-only --visibility owner --credentials-file "$BLOG_CREDENTIALS"
-python3 gui/qieman_reader/reader.py update --target home-server --visibility owner --credentials-file "$BLOG_CREDENTIALS"
+python3 skills/qieman-sync/scripts/sync.py --login
+python3 skills/qieman-sync/scripts/sync.py --visibility owner
 ```
+
+试传一篇可在第二条命令加 `--post-id 原帖编号`。已有 SQLite 档案可加 `--archive-only` 直接回填。两种方式都支持按篇续传。
 
 ## 接入其他来源的脚本
 
