@@ -25,7 +25,7 @@ python3 skills/qieman-sync/scripts/sync.py --login
 python3 skills/qieman-sync/scripts/sync.py --visibility owner
 ```
 
-试传一篇可在第二条命令加 `--post-id 原帖编号`。已有 SQLite 档案可加 `--archive-only` 直接回填。两种方式都支持按篇续传。
+试传一篇可在第二条命令加 `--post-id 原帖编号`。已有 SQLite 档案可加 `--archive-only` 直接回填，也可组合这两个参数试传档案中的单篇。首次在线批量同步会核对近三年，此前只收过一部分的旧档案也会补齐。后续沿用已完成的扫描范围增量更新。
 
 ## 接入其他来源的脚本
 
