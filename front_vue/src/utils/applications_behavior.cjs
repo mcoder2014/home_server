@@ -1,4 +1,5 @@
 const SCOPES = [
+    'blogs:import',
     'web-comments:read',
     'web-comments:write',
     'web-projects:read',

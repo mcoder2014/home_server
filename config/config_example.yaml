@@ -111,3 +111,8 @@ analytics:
   flush_interval_seconds: 60
   queue_size: 4096
   visitor_hmac_key_file: ''
+
+# 文章收藏使用数据库账号和专用图片目录。先执行博客迁移，再开启此项。
+blogs:
+  enabled: false
+  storage_root: /var/lib/home_server/blogs

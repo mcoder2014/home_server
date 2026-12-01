@@ -199,6 +199,7 @@ type AdminInput struct {
 	Role             string `json:"role"`
 	Enabled          bool   `json:"enabled"`
 	Permission       string `json:"permission"`
+	Effect           string `json:"effect"`
 	ResetDisplayName bool   `json:"reset_display_name"`
 	ResetAvatar      bool   `json:"reset_avatar"`
 }
@@ -291,6 +292,13 @@ func AdminChange(ctx context.Context, actorID, version, targetID, revision int64
 		if target.Revision != revision {
 			return apperrors.ErrConflict
 		}
+		if action == "login-permission" || action == "blog-publish-permission" {
+			key := model.PermissionBlogPublish
+			if action == "login-permission" {
+				key = model.PermissionLogin
+			}
+			return changeUserPermission(tx, actorID, target, key, input)
+		}
 		before := accountSummary(target)
 		if action == "reset-profile" {
 			before = profileSummary(target)
@@ -326,16 +334,19 @@ func adminTransition(tx *gorm.DB, actorID int64, target *model.UserAccount, acti
 	if target.Status == model.AccountDeleted {
 		return nil, apperrors.ErrConflict
 	}
+	if target.Source == model.AccountSourceBlogExternal && (action == "delete" || action == "reset-password" || (action == "role" && input.Role == model.RoleAdmin)) {
+		return nil, apperrors.WithMessage(apperrors.ErrForbidden, "外部作者只用于署名")
+	}
 	if actorID == target.ID && (action == "ban" || action == "delete" || action == "role" || action == "reset-password") {
 		return nil, apperrors.WithMessage(apperrors.ErrForbidden, "此操作需由另一名管理员执行")
 	}
 	losesAdmin := target.Role == model.RoleAdmin && target.Status == model.AccountActive && (action == "ban" || action == "delete" || (action == "role" && input.Role != model.RoleAdmin))
 	if losesAdmin {
 		var count int64
-		if err := tx.Table(dal.AccountTable).Where("role = ? AND status = ? AND must_change_password = ?", model.RoleAdmin, model.AccountActive, false).Count(&count).Error; err != nil {
+		if err := availableAdmins(tx).Where("id <> ?", target.ID).Count(&count).Error; err != nil {
 			return nil, err
 		}
-		if count <= 1 {
+		if count == 0 {
 			return nil, apperrors.WithMessage(apperrors.ErrForbidden, "必须保留至少一名可用管理员")
 		}
 	}

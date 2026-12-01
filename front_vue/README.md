@@ -4,8 +4,11 @@ Vue 3 与 Element Plus 页面。浏览器使用同源 HttpOnly Cookie 登录，�
 
 ## 页面与操作
 
+文章收藏的浏览器回归使用合成的同源 API。先运行 `npm run build`，再用 `PLAYWRIGHT_PATH` 指定已有 Playwright 安装并运行 `npm run test:blogs-browser`。如使用系统 Chrome，可通过 `BROWSER_EXECUTABLE` 指定可执行文件。
+
 | 入口 | 用户可执行的操作 | 接口范围 |
 | --- | --- | --- |
+| `/blogs` | 登录后按发布时间倒序阅读图文。写作页可选标题、多图、加粗和引用。在「看校样」核对排版，发布时选择「仅自己可见」或「登录用户可见」。文章所有者可以更改可见范围。 | `GET/POST /api/blogs/posts`、`PATCH /api/blogs/posts/:id` |
 | `/login`、`/register` | 密码登录、校验邀请码、受邀注册 | `/api/auth/login`、`registration-policy`、`invitations/validate`、`register` |
 | `/account` | 更新昵称、联系邮箱和电话；裁剪上传／移除头像；查看账号与功能权限 | `GET /api/auth/me`、`PATCH /api/account/profile`、`POST/DELETE /api/account/avatar` |
 | `/account/security` | 验证当前密码后改密，退出全部会话；初始密码账号必须先改密 | `/api/auth/change-password`、`logout-all` |

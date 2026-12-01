@@ -24,6 +24,12 @@
         <span>一个入口，连接你的日常</span>
       </div>
       <div class="service-grid">
+        <router-link v-if="$store.state.userInfo && $store.state.modules.blogs" class="service-card" to="/blogs">
+          <div class="service-top"><span class="service-icon"><el-icon :size="25"><Document /></el-icon></span></div>
+          <h3>文章收藏</h3>
+          <p>写下图文手记，重读收藏的原帖。</p>
+          <span class="service-link">打开时间线 <el-icon><ArrowRight /></el-icon></span>
+        </router-link>
         <router-link v-if="filesAvailable" class="service-card service-featured" to="/files">
           <div class="service-top"><span class="service-icon"><el-icon :size="25"><FolderOpened /></el-icon></span><span class="service-label">FILE DELIVERY</span></div>
           <h3>文件分享</h3>

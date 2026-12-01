@@ -69,6 +69,10 @@ func changeUser(c *gin.Context, action string) {
 	if action == "reset-profile" {
 		input.ActingToken = c.GetString(utils.CtxKeyLoginToken)
 	}
+	if (action == "login-permission" || action == "blog-publish-permission") && input.Effect != "default" && input.Effect != "deny" {
+		respond(c, nil, apperrors.ErrInvalid)
+		return
+	}
 	actor := currentUser(c)
 	result, err := accountservice.AdminChange(ginfmt.RPCContext(c), actor.ID, actor.AuthVersion, id, rev, action, input)
 	if err != nil {

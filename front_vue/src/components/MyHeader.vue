@@ -3,6 +3,7 @@
     <router-link class="header-logo" to="/" aria-label="网站首页"><span class="brand-mark" aria-hidden="true">CQ</span><span class="logo-text">{{ $store.state.site.title }}</span></router-link>
     <nav class="header-nav" aria-label="主导航" v-if="!user?.must_change_password">
       <router-link to="/" :class="{active: $route.path === '/'}">首页</router-link>
+      <router-link v-if="user && $store.state.modules.blogs" to="/blogs" :class="{active: $route.path === '/blogs'}">文章收藏</router-link>
       <router-link v-if="filesAvailable" to="/files" :class="{active: $route.path === '/files'}">文件分享</router-link>
       <router-link to="/web-share" :class="{active: /^\/(web-share|web-projects)/.test($route.path)}">网页托管</router-link>
       <router-link v-if="manualsAvailable" to="/manuals" :class="{active: $route.path.startsWith('/manuals')}">说明书管理</router-link>
@@ -70,7 +71,7 @@ export default {
 }
 .header-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; flex-shrink: 0; }
 .logo-text { font-size: 16px; font-weight: 700; color: var(--text-primary); white-space: nowrap; letter-spacing: -0.4px; }
-.header-nav { display: flex; align-items: center; gap: 6px; flex: 1; }
+.header-nav { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; }
 .header-nav a { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 13px; border-radius: 8px; font-size: 14px; color: var(--text-secondary); text-decoration: none; white-space: nowrap; transition: background 0.18s; }
 .header-nav a:hover { color: var(--primary-color); background: #f5f8f5; }
 .header-nav a.active { color: var(--primary-dark); background: #edf4ef; font-weight: 600; }

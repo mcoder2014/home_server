@@ -13,6 +13,7 @@ import secrets
 import ssl
 import stat
 import sys
+import time
 import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
@@ -266,12 +267,15 @@ class HomeServerAPI:
         self.transport = transport
         self.credentials = credentials
         self.access_token = ""
+        self._issued_token = ""
+        self._token_deadline = 0.0
 
     # 使用 Basic AK/SK 换取短期 Bearer，验证响应格式和期限后仅缓存在当前客户端；失败消息经过凭证脱敏。
     def exchange_token(self) -> str:
         raw = f"{self.credentials.access_key}:{self.credentials.secret_key}".encode("utf-8")
         encoded_credentials = base64.b64encode(raw).decode("ascii")
         authorization = "Basic " + encoded_credentials
+        issued_after = time.monotonic()
         response = self.transport.request(
             "POST",
             "/api/auth/token",
@@ -301,11 +305,15 @@ class HomeServerAPI:
         ):
             raise ClientError("token endpoint 返回格式无效")
         self.access_token = token
+        self._issued_token = token
+        self._token_deadline = issued_after + expires_in - min(30, expires_in / 10)
         return token
 
     def call(self, method: str, path: str, *, body: Optional[bytes] = None, headers=None) -> Response:
         path = validate_request_path(path)
-        token = self.access_token or self.exchange_token()
+        token = self.access_token
+        if not token or (token == self._issued_token and time.monotonic() >= self._token_deadline):
+            token = self.exchange_token()
         request_headers = dict(headers or {})
         request_headers["Authorization"] = f"Bearer {token}"
         response = self.transport.request(method, path, headers=request_headers, body=body)

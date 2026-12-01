@@ -12,7 +12,7 @@ import (
 
 func TestAvatarNormalizationRejectsInvalidAndOversizedInput(t *testing.T) {
 	for _, raw := range [][]byte{nil, []byte("<svg xmlns='http://www.w3.org/2000/svg'/>"), bytes.Repeat([]byte("x"), (2<<20)+1)} {
-		if _, err := normalizeAvatar(raw); err == nil {
+		if _, err := NormalizeAvatar(raw); err == nil {
 			t.Fatal("non-image or oversized avatar accepted")
 		}
 	}
@@ -20,14 +20,14 @@ func TestAvatarNormalizationRejectsInvalidAndOversizedInput(t *testing.T) {
 	if err := png.Encode(&raw, image.NewGray(image.Rect(0, 0, 4097, 1))); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := normalizeAvatar(raw.Bytes()); err == nil {
+	if _, err := NormalizeAvatar(raw.Bytes()); err == nil {
 		t.Fatal("excessive width accepted")
 	}
 	raw.Reset()
 	if err := png.Encode(&raw, image.NewGray(image.Rect(0, 0, 4001, 4000))); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := normalizeAvatar(raw.Bytes()); err == nil {
+	if _, err := NormalizeAvatar(raw.Bytes()); err == nil {
 		t.Fatal("excessive pixel count accepted")
 	}
 }
@@ -39,7 +39,7 @@ func TestAvatarNormalizationProducesSmallSquareJPEGOnWhite(t *testing.T) {
 	if err := png.Encode(&raw, input); err != nil {
 		t.Fatal(err)
 	}
-	result, err := normalizeAvatar(raw.Bytes())
+	result, err := NormalizeAvatar(raw.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestAvatarNormalizationRejectsAnimatedPNG(t *testing.T) {
 	binary.BigEndian.PutUint32(chunk, 8)
 	copy(chunk[4:8], "acTL")
 	input := append(append(append([]byte{}, raw.Bytes()[:33]...), chunk...), raw.Bytes()[33:]...)
-	if _, err := normalizeAvatar(input); err == nil {
+	if _, err := NormalizeAvatar(input); err == nil {
 		t.Fatal("animated PNG accepted")
 	}
 }

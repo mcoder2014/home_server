@@ -17,6 +17,7 @@ import FileShareManager from '@/views/FileShareManager'
 import FileShareReceive from '@/views/FileShareReceive'
 
 const routes = [
+    {path: '/blogs', name: 'BlogCollection', component: () => import('@/views/BlogCollection.vue'), meta: {title: '文章收藏', requireAuth: true, module: 'blogs'}},
     {path: '/register', name: 'Register', component: () => import('@/views/Register.vue'), meta: {title: '受邀注册'}},
     {path: '/account', name: 'Account', component: () => import('@/views/Account.vue'), meta: {title: '个人中心', requireAuth: true}},
     {path: '/account/security', name: 'AccountSecurity', component: () => import('@/views/Account.vue'), meta: {title: '账户安全', requireAuth: true}},

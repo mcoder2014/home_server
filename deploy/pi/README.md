@@ -68,6 +68,12 @@
 
 部署后除 `/ping` 外，还需验证公开目录、私有说明书未登录拒绝、原件/缩略图鉴权、PDF Range、图片多选和名称＋分类过滤，以及原网页托管、登录、藏书与 WebDAV 入口。真实手机相册的交互应记录实际验收设备，不能以桌面文件选择测试冒充。
 
+## 文章收藏
+
+数据库账号模式下，先执行 `20261129_user_permissions.sql` 与 `20261129_blog_posts.sql`，再设置 `blogs.enabled` 及独立私有目录 `blogs.storage_root`。部署相同版本的后端和前端。将 `config/nginx/blogs_locations.conf` 安装至 Pi 前端 `/etc/home_server/locations/`，沿用该实例受信网关的 `$cq_forwarded_proto` 与 `$cq_client_ip` 替换副本中对应的 `$scheme` 与 `$remote_addr`。两份网关模板均需保留 `/api/blogs/` 的 64 MiB 上限。
+
+通过 `nginx -t` 后，使用有图私有文章验证登录后可读、其他账号不可读，再用受管采集应用试传一篇。迁移、每篇授权、回退和人工补收步骤见 [文章收藏](../../docs/blogs.md)。
+
 ## 安装顺序
 
 1. 核对并备份既有数据库、配置、服务单元和二进制；备份含凭据，只保存在目标服务器的私有目录。
