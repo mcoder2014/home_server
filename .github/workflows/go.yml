@@ -36,6 +36,8 @@ jobs:
     - name: Create isolated integration databases
       run: |
         docker exec -i ${{ job.services.mariadb.id }} mariadb -uroot -pci-isolated-root <<'SQL'
+        CREATE DATABASE web_library_test CHARACTER SET utf8mb4;
+        CREATE TABLE web_library_test.login_token (token VARCHAR(128));
         CREATE DATABASE home_server_accounts_http_test_ci;
         CREATE DATABASE home_server_accounts_migration_test_ci;
         CREATE DATABASE home_server_account_sessions_test_ci;
@@ -55,7 +57,11 @@ jobs:
         GRANT ALL ON home_server_readcache_test_ci.* TO 'home_server_ci'@'%';
         GRANT ALL ON home_server_manuals_test_ci.* TO 'home_server_ci'@'%';
         GRANT ALL ON home_server_file_sharing_test_ci.* TO 'home_server_ci'@'%';
+        GRANT ALL ON web_library_test.* TO 'home_server_ci'@'%';
         SQL
+        for migration in 20260909_web_projects 20260916_web_comments 20261213_web_library; do
+          docker exec -i ${{ job.services.mariadb.id }} mariadb -uroot -pci-isolated-root web_library_test < "domain/dal/migrations/$migration.sql"
+        done
 
     - name: Exercise availability-first Redis policy
       run: docker exec ${{ job.services.redis.id }} redis-cli CONFIG SET maxmemory-policy allkeys-lru
@@ -74,6 +80,7 @@ jobs:
         HOME_SERVER_LOG_FILE: ${{ runner.temp }}/home_server_test.log
         HOME_SERVER_TEST_REDIS_ADDR: '127.0.0.1:16389'
         HOME_SERVER_CACHE_HTTP_TEST: '1'
+        WEB_LIBRARY_TEST_DSN: 'home_server_ci:ci-isolated-tests@tcp(127.0.0.1:3306)/web_library_test?parseTime=true'
         ACCOUNTS_HTTP_TEST_DSN: 'home_server_ci:ci-isolated-tests@tcp(127.0.0.1:3306)/home_server_accounts_http_test_ci?parseTime=true'
         ACCOUNTS_MIGRATION_TEST_DSN: 'home_server_ci:ci-isolated-tests@tcp(127.0.0.1:3306)/home_server_accounts_migration_test_ci?parseTime=true'
         ACCOUNTS_SESSIONS_TEST_DSN: 'home_server_ci:ci-isolated-tests@tcp(127.0.0.1:3306)/home_server_account_sessions_test_ci?parseTime=true'

@@ -2,12 +2,14 @@ package webprojects
 
 import (
 	"context"
+	"github.com/mcoder2014/home_server/config"
 	"github.com/mcoder2014/home_server/domain/dal"
 	"github.com/mcoder2014/home_server/domain/db"
 	"github.com/mcoder2014/home_server/domain/model"
 	apperrors "github.com/mcoder2014/home_server/errors"
 	"github.com/mcoder2014/home_server/utils"
 	"gorm.io/gorm"
+	"time"
 )
 
 // ProjectAggregate is the repository boundary for a project and its bounded
@@ -80,6 +82,14 @@ func (repository *Repository) Create(project *model.WebProject, memberIDs []int6
 		if err := requireWritePolicy(tx, project.OwnerUserID, principals, memberIDs); err != nil {
 			return err
 		}
+		if project.FolderID != 0 {
+			if err := lockTree(tx, project.OwnerUserID); err != nil {
+				return err
+			}
+			if _, err := getFolder(tx, project.OwnerUserID, project.FolderID); err != nil {
+				return err
+			}
+		}
 		if err := requireProjectSlot(tx, project.OwnerUserID); err != nil {
 			return err
 		}
@@ -88,6 +98,11 @@ func (repository *Repository) Create(project *model.WebProject, memberIDs []int6
 		}
 		if err := dal.CreateWebProject(tx, project); err != nil {
 			return err
+		}
+		if config.Global().WebProjects.LibraryMode != "" {
+			if err := replaceTerms(tx, project, ""); err != nil {
+				return err
+			}
 		}
 		return dal.ReplaceWebProjectMembers(tx, project.ID, project.OwnerUserID, memberIDs)
 	})
@@ -118,6 +133,11 @@ func (repository *Repository) Update(ownerUserID, projectID, revision int64, fie
 		if err != nil || !updated {
 			return err
 		}
+		if config.Global().WebProjects.LibraryMode != "" {
+			if err := reindexRenamed(tx, project, fields); err != nil {
+				return err
+			}
+		}
 		return dal.ReplaceWebProjectMembers(tx, projectID, ownerUserID, memberIDs)
 	})
 	return updated, err
@@ -142,6 +162,16 @@ func (repository *Repository) UpdateFields(ownerUserID, projectID, revision int6
 			return apperrors.ErrForbidden
 		}
 		if status, ok := fields["status"].(model.WebProjectStatus); ok && project.Status == model.WebProjectStatusDeleted && status != model.WebProjectStatusDeleted {
+			if config.Global().WebProjects.LibraryMode != "" {
+				days := config.Global().WebProjects.DeleteRetentionDays
+				if days <= 0 {
+					days = 7
+				}
+				now := time.Now()
+				if project.DeletedAt == nil || (project.PurgeAfter != nil && !project.PurgeAfter.After(now)) || (project.PurgeAfter == nil && now.After(project.DeletedAt.Add(time.Duration(days)*24*time.Hour))) {
+					return apperrors.ErrNotFound
+				}
+			}
 			if err := requireProjectSlot(tx, ownerUserID); err != nil {
 				return err
 			}

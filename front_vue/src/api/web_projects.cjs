@@ -33,6 +33,24 @@ function createWebShareApi(transport, getCSRF) {
     }
 
     return {
+        library(params, signal) {
+            return request({method: 'get', url: '/api/web-share/library', params, signal, headers: headers()})
+        },
+        folders(parentID, cursor, signal) {
+            return request({method: 'get', url: '/api/web-share/folders', params: {parent_id: parentID, cursor, limit: 50}, signal, headers: headers()})
+        },
+        createFolder(parentID, name) {
+            return request({method: 'post', url: '/api/web-share/folders', data: {parent_id: parentID, name}, headers: headers()})
+        },
+        updateFolder(folder, data) {
+            return request({method: 'patch', url: `/api/web-share/folders/${encodeURIComponent(folder.id)}`, data, headers: headers({'If-Match': String(folder.revision)})})
+        },
+        deleteFolder(folder) {
+            return request({method: 'delete', url: `/api/web-share/folders/${encodeURIComponent(folder.id)}`, headers: headers({'If-Match': String(folder.revision)})})
+        },
+        moveProject(project, folderID) {
+            return request({method: 'put', url: `/api/web-share/${encodeURIComponent(project.id)}/folder`, data: {folder_id: folderID}, headers: headers({'If-Match': String(project.revision)})})
+        },
         listProjects(params) {
             return request({method: 'get', url: '/api/web-share', params, headers: headers()})
         },

@@ -61,6 +61,7 @@ type ProjectView struct {
 }
 
 type CreateProjectInput struct {
+	FolderID        *string  `json:"folder_id"`
 	ContainerMode   string   `json:"container_mode"`
 	Name            string   `json:"name"`
 	Description     string   `json:"description"`

@@ -62,6 +62,14 @@
     button:focus-visible,a:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #367b51;outline-offset:2px}
     nav{position:fixed;right:12px;top:12px;max-width:calc(100vw - 24px);display:flex;align-items:center;flex-wrap:wrap;gap:10px;
       padding:9px 12px;background:#fff;border:1px solid #d6dfd4;border-radius:12px;box-shadow:0 3px 16px #0002;pointer-events:auto}
+    nav.bar{inset:0 0 auto;width:100%;max-width:none;min-height:56px;border:0;border-bottom:1px solid #dfe8e5;
+      padding:10px clamp(14px,2vw,34px);border-radius:0;box-shadow:none;gap:16px;background:#fff}
+    nav.bar a{font-weight:600;color:#126852}
+    nav.bar a:first-child:before{content:'⌂';margin-right:7px;font-size:18px}
+    nav.bar .identity{max-width:min(38vw,640px);border-left:1px solid #dce5e2;padding-left:16px}
+    nav.bar .user-identity,nav.bar a:nth-of-type(3){margin-left:auto;max-width:25vw}
+    nav.bar button{border-color:#cee3dc;background:#eef8f4;color:#106851}
+    @media(max-width:620px){nav.bar{min-height:48px;gap:9px;padding:7px 12px}nav.bar .identity,nav.bar .identity-name,nav.bar .status{display:none}nav.bar button{padding:6px 8px}}
     nav .identity{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#556553}
     .user-identity{display:inline-flex;align-items:center;gap:6px;max-width:100%;vertical-align:middle}.identity-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.avatar{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex-shrink:0;border-radius:50%;background:#edf0e7;color:#687447;font-size:12px;overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}.author{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
     .panel{position:fixed;right:12px;top:76px;width:370px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 96px);overflow:auto;
@@ -125,6 +133,8 @@
     if (document.querySelector('[data-hs-container="tools"]')) return
     const api = settings.origin + '/api/web-share/' + encodeURIComponent(settings.projectId)
     const host = makeHost(false), menu = element('nav', {'aria-label': '网页工具'})
+    const bar = document.head.querySelector('meta[name="hs-toolbar"][content="bar-v1"]')
+    if (bar) menu.className = 'bar'
     host.shadow.append(menu)
     let identity = null, mode = 'browse', generation = 0, contextSequence = 0
     let panel, notices, list, details, targetsUI, selectionUI, composer, markers, footer
@@ -133,6 +143,15 @@
     const pageAvailability = new Map()
     let page = currentPage(), route = '', targets = [], root = null, schemaValid = true
     let activeThread = null, detailSequence = 0, listSequence = 0
+
+    if (bar) {
+      const measure = () => {
+        document.documentElement.style.setProperty('--hs-toolbar-height', menu.offsetHeight + 'px')
+        if (mode === 'comment') schedulePaint()
+      }
+      new ResizeObserver(measure).observe(menu)
+      measure()
+    }
 
     function currentPage() {
       return pageIdentity(location.pathname, settings.entryFile, document.documentElement.dataset.hsPageId || '')

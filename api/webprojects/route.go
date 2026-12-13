@@ -26,6 +26,12 @@ func InitRouter() error {
 	for _, prefix := range []string{"/api/web-share", "/api/web-projects"} {
 		data.AddRoute(http.MethodGet, prefix, requireModule, read, listProjects)
 		data.AddRoute(http.MethodPost, prefix, requireModule, write, createProject)
+		data.AddRoute(http.MethodGet, prefix+"/library", requireModule, read, requireLibrary, listLibrary)
+		data.AddRoute(http.MethodGet, prefix+"/folders", requireModule, read, requireLibrary, listFolders)
+		data.AddRoute(http.MethodPost, prefix+"/folders", requireModule, write, requireLibrary, changeFolder)
+		data.AddRoute(http.MethodPatch, prefix+"/folders/:id", requireModule, write, requireLibrary, changeFolder)
+		data.AddRoute(http.MethodDelete, prefix+"/folders/:id", requireModule, write, requireLibrary, changeFolder)
+		data.AddRoute(http.MethodPut, prefix+"/:id/folder", requireModule, write, requireLibrary, moveProject)
 		data.AddRoute(http.MethodGet, prefix+"/eligible-users", requireModule, read, eligibleUsers)
 		data.AddRoute(http.MethodGet, prefix+"/:id", requireModule, read, getProject)
 		data.AddRoute(http.MethodGet, prefix+"/:id/password", requireModule, read, getProjectPassword)

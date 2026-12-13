@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mcoder2014/home_server/config"
 	"github.com/mcoder2014/home_server/domain/dal"
 	"github.com/mcoder2014/home_server/domain/db"
 	"github.com/mcoder2014/home_server/domain/model"
@@ -69,6 +70,17 @@ func (repository *Repository) PrepareExpiredProjectCleanup(projectID int64, cuto
 		}
 		if project == nil || project.Status != model.WebProjectStatusDeleted || project.DeletedAt == nil || !expired {
 			return nil
+		}
+		// Drafts can expire without ever having had a release.
+		if config.Global().WebProjects.LibraryMode != "" {
+			if err := tx.Exec("DELETE FROM web_project_gram WHERE owner_user_id = ? AND project_id = ?", project.OwnerUserID, projectID).Error; err != nil {
+				return err
+			}
+			if project.FolderID != 0 {
+				if err := tx.Exec("UPDATE web_project SET folder_id = 0, update_time = update_time WHERE owner_user_id = ? AND id = ?", project.OwnerUserID, projectID).Error; err != nil {
+					return err
+				}
+			}
 		}
 		releases, err = dal.ListWebProjectReleasesForCleanup(tx, projectID, limit)
 		if err != nil || len(releases) == 0 {

@@ -89,6 +89,8 @@ cq_ddns_client -conf /etc/home_server/client_config.yaml -dry-run
 
 ## 网页托管
 
+[新版管理列表与迁移步骤](docs/specs/web-share-library/README.md)提供名称、入口标题及 URL 的统一搜索，按更新时间排序和最多 10 层逻辑文件夹。升级前先执行增量迁移和标题回填。
+
 ### 使用方式
 
 从首页或导航进入“网页托管”，创建项目，上传单个 HTML 或静态文件 ZIP，再发布。新增、改名、下线及删除只更新数据库，不需要逐项目修改 Nginx 或重启 home_server。

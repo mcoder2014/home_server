@@ -53,6 +53,14 @@ func New(repository *repository.Repository) *Application {
 // the project and members in one transaction. A repeated request returns only an
 // exactly matching aggregate; a reused key with different input is a conflict.
 func (application *Application) CreateProject(ownerUserID int64, input service.CreateProjectInput, principals ...*utils.Principal) (*service.ProjectView, error) {
+	var folderID int64
+	if input.FolderID != nil {
+		parsed, err := strconv.ParseInt(*input.FolderID, 10, 64)
+		if config.Global().WebProjects.LibraryMode != "enabled" || err != nil || parsed < 0 || strconv.FormatInt(parsed, 10) != *input.FolderID {
+			return nil, service.ErrInvalid
+		}
+		folderID = parsed
+	}
 	containerModeProvided := input.ContainerMode != ""
 	if input.ContainerMode == "" {
 		input.ContainerMode = "enhanced"
@@ -78,7 +86,7 @@ func (application *Application) CreateProject(ownerUserID int64, input service.C
 		}
 		if existing != nil {
 			view := projectView(existing)
-			if (containerModeProvided && existing.Project.ContainerMode != input.ContainerMode) || existing.Project.Name != input.Name || existing.Project.Description != input.Description || existing.Project.Slug != input.Slug || existing.Project.AccessMode.String() != input.AccessMode || !service.SameMemberIDs(view.MemberUserIDs, input.MemberUserIDs) {
+			if (input.FolderID != nil && existing.Project.FolderID != folderID) || (containerModeProvided && existing.Project.ContainerMode != input.ContainerMode) || existing.Project.Name != input.Name || existing.Project.Description != input.Description || existing.Project.Slug != input.Slug || existing.Project.AccessMode.String() != input.AccessMode || !service.SameMemberIDs(view.MemberUserIDs, input.MemberUserIDs) {
 				return nil, service.ErrConflict
 			}
 			return view, nil
@@ -90,7 +98,7 @@ func (application *Application) CreateProject(ownerUserID int64, input service.C
 	}
 	accessMode, _ := model.ParseWebProjectAccess(input.AccessMode)
 	now := time.Now()
-	project := &model.WebProject{ContainerMode: input.ContainerMode, ID: projectID, OwnerUserID: ownerUserID, Name: input.Name, Description: input.Description, Slug: input.Slug, AccessMode: accessMode, Status: service.ProjectStatusDraft, Revision: 1, CreateTime: now, UpdateTime: now}
+	project := &model.WebProject{FolderID: folderID, ContainerMode: input.ContainerMode, ID: projectID, OwnerUserID: ownerUserID, Name: input.Name, Description: input.Description, Slug: input.Slug, AccessMode: accessMode, Status: service.ProjectStatusDraft, Revision: 1, CreateTime: now, UpdateTime: now}
 	if input.ClientRequestID != "" {
 		project.ClientRequestID = &input.ClientRequestID
 	}
@@ -310,6 +318,11 @@ func (application *Application) UploadRelease(conf *config.WebProjectsConfig, ow
 	}
 	now := time.Now()
 	release := &model.WebProjectRelease{ID: releaseID, ProjectID: projectID, UploadedBy: ownerUserID, StorageKey: artifact.StorageKey, Status: service.ReleaseStatusReady, EntryFile: artifact.EntryFile, SHA256: artifact.SHA256, FileCount: artifact.FileCount, TotalBytes: artifact.TotalBytes, CreateTime: now, UpdateTime: now}
+	if conf.LibraryMode != "" {
+		if err := release.SetEntryTitle(artifact.Title); err != nil {
+			return nil, service.ErrDependency
+		}
+	}
 	if idempotencyKey != "" {
 		release.IdempotencyKey = &idempotencyKey
 	}
@@ -419,7 +432,23 @@ func (application *Application) ListReleases(ownerUserID, projectID, cursor int6
 // filesystem entry check runs while locked so a missing artifact cannot become
 // current and optimistic revision still resolves concurrent status changes.
 func (application *Application) PublishRelease(conf *config.WebProjectsConfig, ownerUserID, projectID, releaseID, revision int64, principals ...*utils.Principal) (*service.ProjectView, error) {
-	// 依次锁定项目和版本，验证修订号、版本归属及入口文件后更新当前发布版本。
+	var snapshot *model.WebProjectRelease
+	var title model.EntryTitle
+	if conf.LibraryMode != "" {
+		var err error
+		snapshot, err = application.repository.FindRelease(projectID, releaseID)
+		if err != nil {
+			return nil, service.ErrDependency
+		}
+		if snapshot == nil || snapshot.UploadedBy != ownerUserID || snapshot.Status != service.ReleaseStatusReady {
+			return nil, service.ErrNotFound
+		}
+		title, err = service.ReleaseTitle(conf, snapshot)
+		if err != nil {
+			return nil, service.ErrDependency
+		}
+	}
+	// 在锁外读取旧版本标题，锁内再次校验版本并原子切换检索词。
 	err := application.repository.Transaction(func(tx *repository.Transaction) error {
 		project, lockErr := tx.LockOwnedProject(ownerUserID, projectID, principals...)
 		if lockErr != nil {
@@ -452,6 +481,11 @@ func (application *Application) PublishRelease(conf *config.WebProjectsConfig, o
 		entryInfo, pathErr := os.Stat(entryPath)
 		if pathErr != nil || !entryInfo.Mode().IsRegular() {
 			return service.ErrDependency
+		}
+		if snapshot != nil {
+			if err := tx.IndexRelease(project, release, snapshot, title); err != nil {
+				return projectPersistenceError(err, "index release")
+			}
 		}
 		updated, updateErr := tx.UpdateProject(ownerUserID, projectID, revision, map[string]interface{}{"status": service.ProjectStatusEnabled, "current_release_id": releaseID, "revision": gorm.Expr("revision + 1"), "update_time": time.Now()})
 		if updateErr != nil {
@@ -617,4 +651,19 @@ func projectPersistenceError(err error, operation string) error {
 		return err
 	}
 	return fmt.Errorf("%w: %s", service.ErrDependency, operation)
+}
+
+func (application *Application) ChangeFolder(ctx context.Context, principal *utils.Principal, change repository.FolderChange) (repository.Folder, error) {
+	if change.Revision == 0 {
+		id, err := newID()
+		if err != nil {
+			return repository.Folder{}, err
+		}
+		change.ID = id
+	}
+	f, err := application.repository.ChangeFolder(ctx, principal, change)
+	if err != nil && isDuplicateKey(err) {
+		return f, apperrors.WithMessage(service.ErrConflict, "同一目录下已有该名称的文件夹")
+	}
+	return f, err
 }

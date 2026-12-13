@@ -1,5 +1,6 @@
 <template>
-  <div>
+  <WebLibrary v-if="showLibrary" :key="String($store.state.userInfo.user_id || $store.state.userInfo.id)" />
+  <div v-else>
     <MyHeader />
     <main class="page-container">
       <div class="action-bar project-list-actions">
@@ -81,6 +82,7 @@
 </template>
 
 <script>
+import WebLibrary from './WebLibrary.vue'
 import {ElMessage} from 'element-plus'
 import {Monitor, Plus, Refresh} from '@element-plus/icons-vue'
 import MyHeader from '@/components/MyHeader'
@@ -89,7 +91,17 @@ const {webShareApi} = require('@/api/web_projects.cjs')
 
 export default {
   name: 'WebShareList',
-  components: {MyHeader, Monitor, Plus, Refresh},
+  components: {MyHeader, Monitor, Plus, Refresh, WebLibrary},
+  computed: {
+    showLibrary() {
+      return this.$store.state.userInfo?.capabilities?.web_library && this.$route.query.legacy !== '1'
+    },
+  },
+  watch: {
+    showLibrary(value) {
+      if (!value && !this.requireLogin()) this.loadProjects(true)
+    },
+  },
   // 初始化托管列表的分页和筛选状态，并为不同可见范围、项目状态提供展示文案。
   data() {
     return {
@@ -114,7 +126,7 @@ export default {
     }
   },
   created() {
-    if (!this.requireLogin()) {
+    if (!this.requireLogin() && !this.showLibrary) {
       this.loadProjects(true)
     }
   },
