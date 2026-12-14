@@ -14,7 +14,7 @@
         <div class="home-illustration" aria-hidden="true">
           <div class="server-tile tile-back"><span></span><i></i><i></i></div>
           <div class="server-tile tile-middle"><span></span><i></i><i></i></div>
-          <div class="server-tile tile-front"><b>CQ</b><div class="tile-line"></div><small>HOME SERVER</small></div>
+          <div class="server-tile tile-front"><img src="/home-server-logo.webp" alt="" width="44" height="44" /><div class="tile-line"></div><small>HOME SERVER</small></div>
           <div class="illustration-orbit"></div>
         </div>
       </section>
@@ -105,7 +105,7 @@ export default {
 .server-tile span { display: inline-block; width: 62px; height: 5px; margin: 20px 20px 0; background: #9ab8a5; border-radius: 4px; }
 .server-tile i { display: inline-block; width: 5px; height: 5px; margin-right: 7px; border-radius: 50%; background: #90a997; }
 .tile-front { top: 90px; left: 26px; padding: 16px 22px; background: #fffef7; border-color: #ccd9cb; }
-.tile-front b { font-size: 32px; font-weight: 600; letter-spacing: -2px; color: #38594a; }
+.tile-front img { display: block; }
 .tile-front small { font-size: 8px; letter-spacing: 2px; color: #648371; }
 .tile-line { width: 100%; height: 1px; background: #dae4d7; margin: 3px 0 7px; }
 .illustration-orbit { position: absolute; width: 260px; height: 260px; border: 1px solid #d1dfd3; border-radius: 50%; top: -8px; left: -8px; z-index: -1; }

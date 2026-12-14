@@ -1,4 +1,4 @@
-/* Home Server 网页评论容器。只在自己的 Shadow DOM 中渲染 UI，不改写托管页面。 */
+/* Home Server 网页评论容器。在 Shadow DOM 中渲染 UI，增强页面默认由平台为通栏预留空间。 */
 ;(function () {
   'use strict'
   const stableID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -60,17 +60,47 @@
     button,a{border-radius:7px}button{cursor:pointer;background:#f4f7f3;border:1px solid #ccd8ce;color:#183728;padding:6px 10px}
     button:hover{background:#e5eee2}button:disabled{cursor:wait;opacity:.6}a{color:#235a39;text-decoration:none}
     button:focus-visible,a:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #367b51;outline-offset:2px}
-    nav{position:fixed;right:12px;top:12px;max-width:calc(100vw - 24px);display:flex;align-items:center;flex-wrap:wrap;gap:10px;
-      padding:9px 12px;background:#fff;border:1px solid #d6dfd4;border-radius:12px;box-shadow:0 3px 16px #0002;pointer-events:auto}
-    nav.bar{inset:0 0 auto;width:100%;max-width:none;min-height:56px;border:0;border-bottom:1px solid #dfe8e5;
-      padding:10px clamp(14px,2vw,34px);border-radius:0;box-shadow:none;gap:16px;background:#fff}
-    nav.bar a{font-weight:600;color:#126852}
-    nav.bar a:first-child:before{content:'⌂';margin-right:7px;font-size:18px}
-    nav.bar .identity{max-width:min(38vw,640px);border-left:1px solid #dce5e2;padding-left:16px}
-    nav.bar .user-identity,nav.bar a:nth-of-type(3){margin-left:auto;max-width:25vw}
-    nav.bar button{border-color:#cee3dc;background:#eef8f4;color:#106851}
-    @media(max-width:620px){nav.bar{min-height:48px;gap:9px;padding:7px 12px}nav.bar .identity,nav.bar .identity-name,nav.bar .status{display:none}nav.bar button{padding:6px 8px}}
-    nav .identity{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#556553}
+    nav{position:fixed;inset:0 0 auto;display:flex;align-items:center;white-space:nowrap;pointer-events:auto;color:#152a28}
+    nav .identity{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    nav.bar{min-height:64px;gap:16px;padding:10px clamp(16px,2vw,32px);background:#fff;border-bottom:1px solid #dde7e3}
+    nav.bar>a,nav.bar>button,nav.bar>.status{display:inline-flex;align-items:center;justify-content:center;flex:none}
+    nav.bar>a{color:#344d48;font-weight:550;min-height:36px}
+    nav.bar>a:hover{color:#106550}
+    nav .site-logo{display:none}
+    nav.bar .site-logo{display:block;width:36px;height:36px}
+    nav.bar>a:first-child{gap:10px;color:#152a28;font-size:17px;font-weight:680;letter-spacing:-.5px}
+    nav.bar>a:nth-child(2)::before{content:"";width:1px;height:19px;background:#d7e1dd;margin-right:16px}
+    nav.bar .identity{min-width:0;max-width:42vw;color:#60766f;font-size:13px}
+    nav.bar .identity::before{content:"";display:inline-block;width:6px;height:6px;transform:rotate(45deg);border:solid #9bb1a9;border-width:1px 1px 0 0;margin:0 16px 2px 0}
+    nav.bar>.status{order:1;margin-left:auto;padding-left:4px;gap:8px;color:#526e65;font-size:13px}
+    nav.bar>.status::before{content:"";width:7px;height:7px;border-radius:50%;background:#25a57d;box-shadow:0 0 0 4px #eaf6f0}
+    nav.bar>button{order:2;min-height:36px;gap:7px;padding:6px 13px;background:#fff;color:#234a40;border:1px solid #cfddd7;border-radius:9px;font-size:13px;font-weight:550}
+    nav.bar>button:hover{background:#eff7f3;color:#106550;border-color:#a7c6bb}
+    nav.bar>button:only-of-type::before{content:"";width:16px;height:16px;background:currentColor;
+      mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' fill='none' stroke-linejoin='round'%3E%3Cpath d='M21 14a4 4 0 0 1-4 4H9l-6 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z'/%3E%3C/svg%3E")}
+    nav.bar>button:has(+button){background:#106550;color:white;border-color:#106550}
+    nav.bar>button+button{margin-left:-8px}
+    nav.bar>.user-identity,nav.bar>a:nth-of-type(3){order:3;flex:none;max-width:min(19vw,210px);gap:9px;font-size:13px;font-weight:550}
+    nav.bar .avatar{width:30px;height:30px}
+    @media(max-width:800px){
+      nav.bar{min-height:56px;gap:12px;padding:8px 14px}
+      nav.bar .site-logo{width:32px;height:32px}
+      nav.bar .identity-name,nav.bar .identity{display:none}
+    }
+    @media(max-width:620px){
+      nav.bar{gap:9px;padding:8px 12px}
+      nav.bar>a:first-child{font-size:0;gap:0;letter-spacing:normal}
+      nav.bar>a:nth-child(2)::before,nav.bar>.status::before{display:none}
+      nav.bar>.status{font-size:0;padding:0}
+      nav.bar>button{padding:6px 9px}
+      nav.bar>button+button{margin-left:-3px}
+    }
+    @media(max-width:380px){
+      nav.bar{padding:7px 8px;gap:6px}
+      nav.bar>button{padding:6px;font-size:12px}
+      nav.bar>a:nth-child(2){font-size:13px}
+      nav.bar>button+button{margin-left:0}
+    }
     .user-identity{display:inline-flex;align-items:center;gap:6px;max-width:100%;vertical-align:middle}.identity-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.avatar{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex-shrink:0;border-radius:50%;background:#edf0e7;color:#687447;font-size:12px;overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}.author{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
     .panel{position:fixed;right:12px;top:76px;width:370px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 96px);overflow:auto;
       padding:16px;background:#fff;border:1px solid #d6dfd4;border-radius:12px;box-shadow:0 5px 24px #0002;pointer-events:auto}
@@ -83,7 +113,6 @@
     .notice:empty{display:none}
     .marker{position:fixed;background:#e9bd3440;border-bottom:2px solid #b98218;pointer-events:none}
     .footer{max-width:960px;margin:24px auto;padding:16px;background:#fff9e9;border:1px solid #e2d4ae;border-radius:10px;pointer-events:auto}
-    @media(max-width:500px){nav{gap:7px;font-size:12px;padding:7px}.panel{top:94px;max-height:calc(100dvh - 114px)}nav .identity{max-width:90px}}
   `
 
   function element(tag, attrs, text) {
@@ -132,9 +161,7 @@
   function start(settings) {
     if (document.querySelector('[data-hs-container="tools"]')) return
     const api = settings.origin + '/api/web-share/' + encodeURIComponent(settings.projectId)
-    const host = makeHost(false), menu = element('nav', {'aria-label': '网页工具'})
-    const bar = document.head.querySelector('meta[name="hs-toolbar"][content="bar-v1"]')
-    if (bar) menu.className = 'bar'
+    const host = makeHost(false), menu = element('nav', {class: 'bar', 'aria-label': '网页工具'})
     host.shadow.append(menu)
     let identity = null, mode = 'browse', generation = 0, contextSequence = 0
     let panel, notices, list, details, targetsUI, selectionUI, composer, markers, footer
@@ -144,21 +171,46 @@
     let page = currentPage(), route = '', targets = [], root = null, schemaValid = true
     let activeThread = null, detailSequence = 0, listSequence = 0
 
-    if (bar) {
+    // 旧页面可能在 DOMContentLoaded 时给容器添加自己的通栏样式并预留空间。
+    // 等页面初始化结束后再安排布局，避免出现第二个 Logo 或两份占位。
+    function layoutToolbar() {
+      if (document.body.classList.contains('withTools') && host.shadow.querySelector('nav ~ style')) {
+        menu.classList.remove('bar')
+        return
+      }
+      const html = document.documentElement
+      if (!document.head.querySelector('meta[name="hs-toolbar"][content="bar-v1"]')) {
+        // 普通文档靠根元素留白。贴顶的固定栏或吸顶栏不跟随文档，单独为它让位。
+        const topBar = document.elementsFromPoint(html.clientWidth / 2, 0).find(node => {
+          if (!node.matches('header, nav, [role=banner], body, body > div, body > main')) return false
+          if (node.closest('[data-hs-comment-interaction=preserve]')) return false
+          const style = getComputedStyle(node)
+          return (style.position === 'fixed' || style.position === 'sticky') && style.top === '0px'
+        })
+        if (topBar) topBar.style.top = 'var(--hs-toolbar-height)'
+        const style = getComputedStyle(html)
+        const top = style.paddingTop, scroll = style.scrollPaddingTop
+        html.style.paddingTop = 'calc(' + top + ' + var(--hs-toolbar-height))'
+        html.style.scrollPaddingTop = 'calc(' + (scroll === 'auto' ? '0px' : scroll) + ' + var(--hs-toolbar-height))'
+      }
       const measure = () => {
-        document.documentElement.style.setProperty('--hs-toolbar-height', menu.offsetHeight + 'px')
+        html.style.setProperty('--hs-toolbar-height', menu.offsetHeight + 'px')
         if (mode === 'comment') schedulePaint()
       }
       new ResizeObserver(measure).observe(menu)
       measure()
     }
+    if (document.readyState === 'complete') layoutToolbar()
+    else window.addEventListener('DOMContentLoaded', layoutToolbar, {once: true})
 
     function currentPage() {
       return pageIdentity(location.pathname, settings.entryFile, document.documentElement.dataset.hsPageId || '')
     }
 
     function renderMenu() {
-      menu.replaceChildren(element('a', {href: settings.origin + '/'}, '系统主页'), element('a', {href: settings.origin + '/web-share'}, '网页托管'))
+      const home = element('a', {href: settings.origin + '/', 'aria-label': '系统主页'})
+      home.append(element('img', {class: 'site-logo', src: settings.origin + '/home-server-logo.webp', alt: ''}), 'Home Server')
+      menu.replaceChildren(home, element('a', {href: settings.origin + '/web-share'}, '网页托管'))
       if (identity && identity.project_name) menu.append(element('span', {class: 'identity', title: identity.project_name}, identity.project_name))
       if (identity && identity.user_id) menu.append(renderIdentity({user_id: identity.user_id, display_name: identity.display_name, avatar_url: identity.avatar_url}))
       else menu.append(element('a', {href: settings.origin + '/web-share/open?target=' + encodeURIComponent(location.pathname + location.search + location.hash)}, '未登录'))

@@ -10,7 +10,7 @@
           <el-icon><Fold v-if="showSide" /><Expand v-else /></el-icon>
         </button>
         <router-link to="/" aria-label="Home Server 首页"
-          ><img src="@/assets/web-library-logo.webp" alt="" width="36" height="36" /><b>Home Server</b></router-link
+          ><img src="/home-server-logo.webp" alt="" width="36" height="36" /><b>Home Server</b></router-link
         >
         <router-link class="section" to="/web-share" @click="select('all')">网页托管</router-link>
       </div>

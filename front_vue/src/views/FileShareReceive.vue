@@ -1,7 +1,7 @@
 <template>
   <main class="receive-page">
     <div class="receive-glow glow-one"></div><div class="receive-glow glow-two"></div>
-    <router-link to="/" class="receive-brand"><span class="brand-mark" aria-hidden="true">CQ</span><span>{{ $store.state.site.title }}</span></router-link>
+    <router-link to="/" class="receive-brand"><img class="brand-mark" src="/home-server-logo.webp" alt="" width="38" height="38" /><span>{{ $store.state.site.title }}</span></router-link>
     <section class="receive-card" aria-live="polite">
       <div v-if="loading" class="receive-loading"><span class="file-seal loading-seal">⌁</span><h1>正在检查分享链接</h1><p>请稍候，页面不会自动开始下载。</p></div>
       <div v-else-if="unavailable" class="receive-state"><span class="file-seal unavailable-seal">×</span><span class="page-eyebrow">LINK UNAVAILABLE</span><h1>这个分享链接不可用</h1><p>{{ error || '链接可能已过期、被撤销，或下载次数已经用完。' }}</p><router-link class="home-link" to="/">返回首页</router-link></div>

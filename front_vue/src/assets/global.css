@@ -91,18 +91,9 @@ h1, h2, h3 { text-wrap: balance; }
 }
 
 .brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
+  display: block;
   flex-shrink: 0;
-  border-radius: 11px;
-  background: var(--primary-darker);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 750;
-  letter-spacing: -0.7px;
+  object-fit: contain;
 }
 
 .el-button { font-weight: 550; transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
