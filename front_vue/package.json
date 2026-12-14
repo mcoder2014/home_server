@@ -10,11 +10,13 @@
     "test:account-center-browser": "node --test test/account-center-browser.cjs",
     "test:blogs-browser": "node --test test/blogs-browser.cjs",
     "test:file-sharing-browser": "node --test test/file-sharing-browser.cjs",
+    "test:pdf-to-image-browser": "node --test test/pdf-to-image-browser.cjs",
     "test:manuals-browser": "node --test test/manuals-browser.cjs",
     "test:site-visual-browser": "node --test test/site-visual-browser.cjs",
     "test:web-projects": "node --test test/web-projects-*.test.cjs"
   },
   "dependencies": {
+    "@noble/hashes": "1.8.0",
     "@zxing/library": "^0.19.1",
     "axios": "^0.27.2",
     "core-js": "^3.8.3",

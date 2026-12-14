@@ -91,6 +91,12 @@ const routes = [
         }
     },
     {
+        path: '/pdf-to-image',
+        name: 'PDFToImage',
+        component: () => import('@/views/PDFToImage.vue'),
+        meta: {title: 'PDF 转图片', requireAuth: true, module: 'pdf_to_image'}
+    },
+    {
         path: '/files',
         name: 'FileShareManager',
         component: FileShareManager,

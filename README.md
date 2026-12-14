@@ -14,6 +14,7 @@
 - Watch Dog: 或者叫 heart beat，用于记录设备心跳数据，包含一些辅助数据，可以快速发现设备是否掉线；
 - 家庭图书管理能力: 以 isbn 为基础，快速管理家庭中的纸质书及电子书；
 - WebDAV: 使用同一套账号体系，通过 WebDAV 协议实现外部文档访问，地址为 [https://www.server.com:port/webdav](https://www.server.com:port/webdav)；
+- [PDF 转图片](docs/specs/pdf-to-image/implementation.md) 支持登录后在电脑或手机上选页、旋转、高清导出或横向与纵向拼接。由服务器渲染，原件和结果仅本人可访问。
 - 网页托管：动态管理 HTML 文档和纯前端工具，通过同域 `/p/{slug}/` 访问，由服务端控制公开或指定账号可见。
 
 ## 安装说明
@@ -35,6 +36,7 @@ npm run build
 | 页面 | 标题示例 |
 | --- | --- |
 | 首页、登录 | `CQ Home Server · 首页`、`CQ Home Server · 登录` |
+| PDF 转图片 | `CQ Home Server · PDF 转图片` |
 | 网页托管列表、创建 | `CQ Home Server · 网页托管`、`CQ Home Server · 新建网页托管` |
 | 项目详情 | 加载后显示项目名称，保存改名后同步更新。 |
 | 图书页面 | `CQ Home Server · 图书列表`、`CQ Home Server · 录入图书`等。 |
