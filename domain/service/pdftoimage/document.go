@@ -61,6 +61,9 @@ func (s *Service) command(ctx context.Context, dir, source, name string, input i
 	stdout := commandBuffer{limit: 64 << 20}
 	cmd.Stdout = &stdout
 	if err := cmd.Run(); err != nil {
+		if ctx.Err() == nil {
+			log.Printf("pdf_to_image %s exited with code %d", name, cmd.ProcessState.ExitCode())
+		}
 		return nil, err
 	}
 	return stdout.data.Bytes(), nil

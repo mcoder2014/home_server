@@ -368,10 +368,13 @@ func TestLongPNG(t *testing.T) {
 // Use only generated test input for tool diagnostics. Production suppresses all parser output.
 func TestRendererSandbox(t *testing.T) {
 	s := newService(t)
-	dir := t.TempDir()
-	input := filepath.Join(t.TempDir(), "source.pdf")
+	id := upload(t, s, fixture(), "ttl")
+	source, err := s.Files.Get(1, id)
+	require.NoError(t, err)
+	dir := filepath.Join(s.Files.Dir(source), "preview")
+	require.NoError(t, os.MkdirAll(dir, 0700))
+	input := filepath.Join(s.Files.Dir(source), "content")
 	other := filepath.Join(t.TempDir(), "private.pdf")
-	require.NoError(t, os.WriteFile(input, fixture(), 0600))
 	require.NoError(t, os.WriteFile(other, fixture(), 0600))
 	env := []string{"LC_ALL=C", "PATH=/usr/bin:/bin", "TMPDIR=" + dir, "VIPS_CONCURRENCY=2", "VIPS_WARNING=0"}
 	if s.cfg.ToolsRoot != "" {
@@ -389,9 +392,13 @@ func TestRendererSandbox(t *testing.T) {
 		cmd := exec.Command("/usr/bin/prlimit", append([]string{"--core=0", "--nofile=512", "--as=8589934592", "--", s.cfg.SandboxPath, input, s.tool(step.name)}, step.args...)...)
 		cmd.Dir = dir
 		cmd.Env = env
-		cmd.Stdin = bytes.NewReader([]byte("\n"))
-		log, err := cmd.CombinedOutput()
-		t.Logf("%s: %s", step.name, log)
+		if step.name == "qpdf" {
+			cmd.Stdin = bytes.NewReader([]byte{10})
+		}
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		log, err := cmd.Output()
+		t.Logf("%s: %s, stderr: %s", step.name, log, stderr.Bytes())
 		require.NoError(t, err, step.name)
 		if step.name == "pdfinfo" {
 			pages, err := parsePapers(log, s.cfg.MaxPages)
@@ -399,6 +406,8 @@ func TestRendererSandbox(t *testing.T) {
 			require.Len(t, pages, 2)
 		}
 	}
-	_, err := s.command(context.Background(), dir, input, "pdfinfo", nil, other)
+	_, err = s.Inspect(context.Background(), 1, id, "")
+	require.NoError(t, err)
+	_, err = s.command(context.Background(), dir, input, "pdfinfo", nil, other)
 	require.Error(t, err, "the parser must not read a sibling account's input")
 }

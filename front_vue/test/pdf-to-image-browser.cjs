@@ -105,7 +105,7 @@ for (const width of [1280, 390, 320]) {
         })
       }
       if (p.startsWith('/api/')) return json({})
-      const asset = /^\/(js|css|img|fonts)\//.test(p) || p === '/favicon.svg'
+      const asset = /^\/(js|css|img|fonts)\//.test(p) || p === '/favicon.svg' || p === '/home-server-logo.webp'
       return route.fulfill({ path: path.join(dist, asset ? p : 'index.html') })
     })
     const shot = async (name) => {
@@ -122,6 +122,7 @@ for (const width of [1280, 390, 320]) {
     signedIn = true
     await page.goto(origin + '/pdf-to-image')
     await page.locator('.droparea').waitFor()
+    await page.locator('.header-logo img').evaluate((img) => img.decode())
     await shot('home')
     await page.locator('input[type=file]').setInputFiles({ name: file.name, mimeType: 'application/pdf', buffer: sample })
     await page.locator('.preview-box').first().waitFor()
@@ -131,6 +132,7 @@ for (const width of [1280, 390, 320]) {
     await page.locator('.page-range input').fill('5,1,3')
     await page.locator('.page-range .primary').click()
     await page.getByLabel('旋转第 3 页').click()
+    await page.evaluate(() => window.scrollTo(0, 0))
     await shot('select')
     if (width < 760) await page.locator('.mobile-bar .primary').click()
     await page.getByRole('button', { name: '纵向拼接' }).click()
