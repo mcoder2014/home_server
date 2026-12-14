@@ -364,3 +364,41 @@ func TestLongPNG(t *testing.T) {
 	require.Equal(t, 70160, out[0].Height)
 	t.Logf("actual %dx%d, %d bytes", out[0].Width, out[0].Height, out[0].Bytes)
 }
+
+// Use only generated test input for tool diagnostics. Production suppresses all parser output.
+func TestRendererSandbox(t *testing.T) {
+	s := newService(t)
+	dir := t.TempDir()
+	input := filepath.Join(t.TempDir(), "source.pdf")
+	other := filepath.Join(t.TempDir(), "private.pdf")
+	require.NoError(t, os.WriteFile(input, fixture(), 0600))
+	require.NoError(t, os.WriteFile(other, fixture(), 0600))
+	env := []string{"LC_ALL=C", "PATH=/usr/bin:/bin", "TMPDIR=" + dir, "VIPS_CONCURRENCY=2", "VIPS_WARNING=0"}
+	if s.cfg.ToolsRoot != "" {
+		env = append(env, "LD_LIBRARY_PATH="+filepath.Join(s.cfg.ToolsRoot, "usr/lib/x86_64-linux-gnu"))
+	}
+	for _, step := range []struct {
+		name string
+		args []string
+	}{
+		{"qpdf", []string{"--password-file=-", "--show-encryption", input}},
+		{"pdfinfo", []string{"-f", "1", "-l", "10001", "-box", input}},
+		{"pdftocairo", []string{"-cropbox", "-singlefile", "-f", "1", "-l", "1", "-scale-to", "480", "-jpeg", input, "thumb"}},
+		{"vips", []string{"thumbnail", "thumb.jpg", "small.jpg", "100"}},
+	} {
+		cmd := exec.Command("/usr/bin/prlimit", append([]string{"--core=0", "--nofile=512", "--as=8589934592", "--", s.cfg.SandboxPath, input, s.tool(step.name)}, step.args...)...)
+		cmd.Dir = dir
+		cmd.Env = env
+		cmd.Stdin = bytes.NewReader([]byte("\n"))
+		log, err := cmd.CombinedOutput()
+		t.Logf("%s: %s", step.name, log)
+		require.NoError(t, err, step.name)
+		if step.name == "pdfinfo" {
+			pages, err := parsePapers(log, s.cfg.MaxPages)
+			require.NoError(t, err)
+			require.Len(t, pages, 2)
+		}
+	}
+	_, err := s.command(context.Background(), dir, input, "pdfinfo", nil, other)
+	require.Error(t, err, "the parser must not read a sibling account's input")
+}
