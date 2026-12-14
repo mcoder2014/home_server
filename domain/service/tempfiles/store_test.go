@@ -16,7 +16,7 @@ func TestResumeAndSeal(t *testing.T) {
 	c := config.TempFilesConfig{StorageRoot: t.TempDir(), ChunkBytes: 4, UploadTTLHours: 24}
 	s, err := Open(c)
 	require.NoError(t, err)
-	in := Input{Key: "first", Name: "a.pdf", Purpose: "pdf_to_image", Size: 6, Retention: "ttl", TTL: 600}
+	in := Input{Key: "first", Name: "a.PDF", Purpose: "pdf_to_image", Size: 6, Retention: "ttl", TTL: 600}
 	f, err := s.Create(10, "request", in)
 	require.NoError(t, err)
 	digest := func(v string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(v))) }
@@ -52,6 +52,7 @@ func TestResumeAndSeal(t *testing.T) {
 	got, err = s.Append(10, f.ID, "bytes 4-5/6", digest("2!"), digest("part2!"), strings.NewReader("2!"), valid)
 	require.NoError(t, err)
 	require.Equal(t, digest("part2!"), got.Digest)
+	require.FileExists(t, s.Dir(got)+"/content.pdf")
 	_, err = s.Pin(10, f.ID, "other", true)
 	require.ErrorIs(t, err, errors.ErrNotFound)
 	require.ErrorIs(t, s.Delete(11, f.ID), errors.ErrNotFound)

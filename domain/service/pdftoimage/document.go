@@ -128,7 +128,7 @@ func linePresent(data []byte, line string) bool {
 
 // inspect reads only a sealed, pinned original. The cache and unlocked copy expire with it.
 func (s *Service) inspect(ctx context.Context, f tempfiles.File, password string) (Document, error) {
-	src := filepath.Join(s.Files.Dir(f), "content")
+	src := s.Files.ContentPath(f)
 	dir := filepath.Join(s.Files.Dir(f), "preview")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return Document{}, err
@@ -158,7 +158,7 @@ func (s *Service) inspect(ctx context.Context, f tempfiles.File, password string
 			return Document{}, errors.WithMessage(errors.ErrForbidden, "文档禁止提取内容")
 		}
 		dst := filepath.Join(dir, "unlocked.pdf")
-		tmp := dst + "." + uuid.NewString()
+		tmp := filepath.Join(dir, uuid.NewString()+".pdf")
 		defer os.Remove(tmp)
 		if _, err = s.command(ctx, dir, src, "qpdf", strings.NewReader(password+"\n"), "--password-file=-", "--decrypt", src, tmp); err != nil {
 			return Document{}, locked

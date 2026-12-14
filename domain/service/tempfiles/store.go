@@ -106,6 +106,13 @@ func (s *Store) Dir(f File) string {
 	return filepath.Join(s.Config.StorageRoot, strconv.FormatInt(f.Owner, 10), f.ID)
 }
 
+// ContentPath keeps the extension validated by the upload endpoint. Document
+// tools can require an explicit file type. Never use the client's base name.
+func (s *Store) ContentPath(f File) string {
+	extension := strings.ToLower(filepath.Ext(f.Name))
+	return filepath.Join(s.Dir(f), "content"+extension)
+}
+
 func SaveJSON(path string, v any) error {
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -280,7 +287,7 @@ func (s *Store) Append(owner int64, id, contentRange, digest, final string, body
 	if start != f.Offset || f.Digest != "" {
 		return File{}, errors.ErrConflict
 	}
-	file, err := os.OpenFile(filepath.Join(s.Dir(f), "content"), os.O_CREATE|os.O_RDWR, 0600)
+	file, err := os.OpenFile(s.ContentPath(f), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return File{}, err
 	}

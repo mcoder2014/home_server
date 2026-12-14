@@ -49,7 +49,7 @@
 
 ## 部署与验证
 
-1. 使用支持 Landlock ABI 3 及以上、seccomp 的 Linux。安装 `poppler-utils`、`qpdf`、`libvips-tools`、`util-linux`、Fontconfig 和中文字体。使用系统工具时 `tools_root` 留空。在 x86-64 发布目录内提供 qpdf 和 vips 时，目录内需有 `usr/bin` 和 `usr/lib/x86_64-linux-gnu`。
+1. 使用支持 Landlock ABI 3 及以上、seccomp 的 Linux。安装 `poppler-utils`、`qpdf`、`libvips-tools`、`util-linux`、Fontconfig 和中文字体。在启用了 AppArmor 的系统上，部署前检查 qpdf 的配置是否允许读取私有原件目录及写入其预览子目录。临时 PDF 使用经过校验的 `.pdf` 扩展名。使用系统工具时 `tools_root` 留空。在 x86-64 发布目录内提供 qpdf 和 vips 时，目录内需有 `usr/bin` 和 `usr/lib/x86_64-linux-gnu`。
 2. 将下方编译的启动器安装到 `sandbox_path`，与后端一起交付。使用普通服务账号，保留 `NoNewPrivileges`。启动器仅给工具必要的程序、字体、库、指定原件的读取权限以及当前任务目录的读写权限，禁止创建网络套接字。若系统不支持该沙箱，停止启用模块。
 3. 参考 [配置示例](../../../config/config_example.yaml) 设置 `temp_files` 和 `pdf_to_image`。两个目录分别由服务账号持有，权限 0700，与静态站点、WebDAV、文件分享、说明书和网页托管存储分离。两个开关均默认关闭。
 4. 在前端代理安装 [专用配置](../../../config/nginx/pdf_to_image_locations.conf)。若前置网关终止 TLS，在可信网关到前端这一跳沿用站点已有的协议和来源 IP 映射。两份网关模板均包含专用路径。确认分片可通过所有入口，保留原始 Host、端口及请求来源，禁止缓存。

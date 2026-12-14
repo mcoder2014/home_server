@@ -373,7 +373,8 @@ func TestRendererSandbox(t *testing.T) {
 	require.NoError(t, err)
 	dir := filepath.Join(s.Files.Dir(source), "preview")
 	require.NoError(t, os.MkdirAll(dir, 0700))
-	input := filepath.Join(s.Files.Dir(source), "content")
+	input := s.Files.ContentPath(source)
+	require.Equal(t, "content.pdf", filepath.Base(input))
 	other := filepath.Join(t.TempDir(), "private.pdf")
 	require.NoError(t, os.WriteFile(other, fixture(), 0600))
 	env := []string{"LC_ALL=C", "PATH=/usr/bin:/bin", "TMPDIR=" + dir, "VIPS_CONCURRENCY=2", "VIPS_WARNING=0"}
