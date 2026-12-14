@@ -1,6 +1,7 @@
 <template>
   <header class="app-header"><div class="header-inner">
-    <router-link class="header-logo" to="/" aria-label="网站首页"><span class="brand-mark" aria-hidden="true">CQ</span><span class="logo-text">{{ $store.state.site.title }}</span></router-link>
+    <slot>
+    <router-link class="header-logo" to="/" aria-label="网站首页"><img class="brand-mark" src="/home-server-logo.webp" alt="" width="38" height="38" /><span class="logo-text">{{ $store.state.site.title }}</span></router-link>
     <nav class="header-nav" aria-label="主导航" v-if="!user?.must_change_password">
       <router-link to="/" :class="{active: $route.path === '/'}">首页</router-link>
       <router-link v-if="user && $store.state.modules.blogs" to="/blogs" :class="{active: $route.path === '/blogs'}">文章收藏</router-link>
@@ -11,6 +12,7 @@
       <router-link to="/applications" :class="{active: $route.path === '/applications'}">应用凭证</router-link>
       <router-link v-if="user?.role === 'admin'" to="/admin/users" :class="{active: $route.path.startsWith('/admin')}">管理中心</router-link>
     </nav>
+    </slot>
     <div class="header-user">
       <template v-if="user">
         <el-dropdown trigger="click" @command="navigate"><button class="account-trigger"><UserIdentity :user="user" :hide-avatar="user.must_change_password" :size="30" /><span aria-hidden="true">⌄</span></button>

@@ -40,6 +40,11 @@ type AnalyticsConfig struct {
 // It supplies disabled defaults for old installations and never reads a secret
 // or changes Redis/MySQL state. Call before creating clients or serving traffic.
 func NormalizeInfrastructure(conf *Config) error {
+	switch conf.WebProjects.LibraryMode {
+	case "", "index", "enabled":
+	default:
+		return fmt.Errorf("invalid web_projects.library_mode")
+	}
 	r, a := &conf.Redis, &conf.Analytics
 	if r.Address == "" {
 		r.Address = "127.0.0.1:6379"

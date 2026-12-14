@@ -14,6 +14,7 @@ const visualOutput = process.env.VISUAL_OUTPUT_DIR || '/tmp/home-server-file-sha
 let browser, server, origin
 
 const artifacts = {
+    '/home-server-logo.webp': fs.readFileSync(path.join(root, '../public/home-server-logo.webp')),
     '/vue.js': fs.readFileSync(require.resolve('vue/dist/vue.global.prod.js')),
     '/element.js': fs.readFileSync(require.resolve('element-plus/dist/index.full.js')),
     '/icons.js': fs.readFileSync(require.resolve('@element-plus/icons-vue/dist/index.iife.js')),
@@ -23,6 +24,8 @@ const artifacts = {
 let script = `const __modules={axios:window.axios};
 const {ArrowRight,Document,FolderOpened,Key,Lock,Monitor,Plus,Reading,Refresh,User}=ElementPlusIconsVue;
 const ElMessage=ElementPlus.ElMessage;
+// 此处模拟未开启 web_library 的旧列表。若误用新版，测试直接失败。
+const WebLibrary={setup(){throw new Error('unexpected library in the legacy fixture')}};
 `
 const moduleFiles = [
     ['api/browser_client.cjs', ['./browser_client.cjs', '@/api/browser_client.cjs']],
@@ -66,7 +69,8 @@ const html = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name
 before(async () => {
     server = http.createServer((req, res) => {
         const artifact = artifacts[req.url]
-        res.setHeader('Content-Type', artifact ? req.url.endsWith('.css') ? 'text/css' : 'application/javascript' : 'text/html; charset=utf-8')
+        const mime = {'.webp': 'image/webp', '.css': 'text/css', '.js': 'application/javascript'}
+        res.setHeader('Content-Type', artifact ? mime[path.extname(req.url)] : 'text/html; charset=utf-8')
         res.end(artifact || html)
     })
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -114,6 +118,8 @@ test('首页、网页列表、说明书列表在1440与320下无页面级水平�
         const {page, context} = await setup(item.route, 1440)
         try {
             await page.getByText(item.marker, {exact: true}).first().waitFor()
+            assert.equal(await page.locator('.header-logo img').evaluate(async img => { await img.decode(); return img.naturalWidth }), 120)
+            if (item.route === '/') assert.equal(await page.locator('.tile-front img').getAttribute('src'), '/home-server-logo.webp')
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
             await page.screenshot({path: path.join(visualOutput, `${item.name}-desktop-1440.png`), fullPage: true})
             await page.setViewportSize({width: 320, height: 820})
@@ -128,6 +134,7 @@ test('登录页在320下无水平溢出并生成截图', async () => {
     const {page, context} = await setup('/login', 320)
     try {
         await page.getByText('登录你的空间', {exact: true}).waitFor()
+        assert.equal(await page.locator('.login-brand img').evaluate(async img => { await img.decode(); return img.naturalWidth }), 120)
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
         await page.screenshot({path: path.join(visualOutput, 'login-mobile-320.png'), fullPage: true})
     } finally { await context.close() }

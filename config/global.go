@@ -77,6 +77,8 @@ type AuthConfig struct {
 
 // WebProjectsConfig controls the isolated storage and hard safety limits for hosted web projects.
 type WebProjectsConfig struct {
+	LibraryMode string `json:"-" yaml:"library_mode"` // empty: old schema, index: dual write, enabled: expose library
+
 	CleanupEnabled              bool   `json:"cleanup_enabled" yaml:"-"`
 	Enabled                     bool   `json:"enabled" yaml:"enabled"`
 	StorageRoot                 string `json:"storage_root" yaml:"storage_root"`

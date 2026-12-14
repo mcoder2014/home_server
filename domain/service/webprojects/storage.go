@@ -14,11 +14,13 @@ import (
 	"strings"
 
 	"github.com/mcoder2014/home_server/config"
+	"github.com/mcoder2014/home_server/domain/model"
 )
 
 const maxStoredRelativePathBytes = 2048
 
 type Artifact struct {
+	Title      model.EntryTitle
 	StorageKey string
 	EntryFile  string
 	SHA256     string
@@ -73,6 +75,12 @@ func StoreUpload(conf *config.WebProjectsConfig, ownerUserID, projectID, release
 	}
 	if err != nil {
 		return nil, err
+	}
+	if conf.LibraryMode != "" {
+		artifact.Title, err = ReadEntryTitle(filepath.Join(stagingDir, "content", artifact.EntryFile))
+		if err != nil {
+			return nil, fmt.Errorf("%w: read upload entry: %v", ErrDependency, err)
+		}
 	}
 	storageKey, _ := ReleaseStorageKey(ids[0], ids[1], ids[2])
 	parent, _, err := storageDirectory(conf, path.Dir(path.Dir(storageKey)), true)

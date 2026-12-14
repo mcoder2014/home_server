@@ -15,6 +15,7 @@ let browser, server, origin
 const documentRequests = []
 const visualOutput = process.env.VISUAL_OUTPUT_DIR || '/tmp/home-server-file-sharing-visuals'
 const artifacts = {
+    '/home-server-logo.webp': fs.readFileSync(path.join(root, '../public/home-server-logo.webp')),
     '/vue.js': fs.readFileSync(require.resolve('vue/dist/vue.global.prod.js')),
     '/element.js': fs.readFileSync(require.resolve('element-plus/dist/index.full.js')),
     '/element.css': fs.readFileSync(require.resolve('element-plus/dist/index.css')),
@@ -75,7 +76,8 @@ before(async () => {
     server = http.createServer((req, res) => {
         documentRequests.push(req.url)
         const artifact = artifacts[req.url]
-        res.setHeader('Content-Type', artifact ? req.url.endsWith('.css') ? 'text/css' : 'application/javascript' : 'text/html; charset=utf-8')
+        const mime = {'.webp': 'image/webp', '.css': 'text/css', '.js': 'application/javascript'}
+        res.setHeader('Content-Type', artifact ? mime[path.extname(req.url)] : 'text/html; charset=utf-8')
         res.end(artifact || html)
     })
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -210,6 +212,7 @@ test('收件页在1440与320展示通用口令门禁，解锁后连点只发送�
     const {page, context, state} = await setup({path: `/s/${shareToken}`, width: 1440, height: 900})
     try {
         await page.getByText('受保护文件', {exact: true}).waitFor()
+        assert.equal(await page.locator('.receive-brand img').evaluate(async img => { await img.decode(); return img.naturalWidth }), 120)
         fs.mkdirSync(visualOutput, {recursive: true})
         await page.screenshot({path: path.join(visualOutput, 'file-receive-password-desktop-1440.png'), fullPage: true})
         await page.setViewportSize({width: 320, height: 820})

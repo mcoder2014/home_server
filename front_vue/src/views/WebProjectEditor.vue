@@ -375,6 +375,7 @@ export default {
     },
     projectPayload() {
       return {
+        ...(this.isCreate && this.$route.query.folder_id ? {folder_id: this.$route.query.folder_id} : {}),
         name: this.form.name.trim(),
         description: this.form.description.trim(),
         slug: this.form.slug.trim(),

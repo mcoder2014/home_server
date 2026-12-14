@@ -1,6 +1,6 @@
 <template>
   <div class="login-page">
-    <router-link to="/" class="login-brand"><span class="brand-mark" aria-hidden="true">CQ</span>{{ $store.state.site.title }}</router-link>
+    <router-link to="/" class="login-brand"><img class="brand-mark" src="/home-server-logo.webp" alt="" width="38" height="38" />{{ $store.state.site.title }}</router-link>
     <main class="login-layout">
       <section class="login-intro">
         <span class="page-eyebrow">一个属于自己的数字空间</span>

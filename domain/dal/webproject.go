@@ -24,6 +24,9 @@ var releaseColumns = []string{"id", "project_id", "uploaded_by", "storage_key", 
 // has been explicitly enabled after migration.
 func WebProjectColumns() []string {
 	columns := append([]string(nil), projectColumns...)
+	if config.Global().WebProjects.LibraryMode != "" {
+		columns = append(columns, "folder_id")
+	}
 	if config.Global().IdentitySource == "database" {
 		columns = append(columns, "moderation_status", "moderation_reason", "moderated_by", "moderated_at", "purge_after")
 	}
@@ -36,6 +39,10 @@ func CreateWebProject(tx *gorm.DB, project *model.WebProject) error {
 		query = query.Omit("moderation_status", "moderation_reason", "moderated_by", "moderated_at", "purge_after")
 	} else if project.ModerationStatus == "" {
 		project.ModerationStatus = "normal"
+	}
+	if config.Global().WebProjects.LibraryMode == "" {
+		// Select the legacy columns explicitly. Omit chains replace one another in GORM.
+		query = query.Select(WebProjectColumns())
 	}
 	return query.Create(project).Error
 }

@@ -20,6 +20,9 @@ before(async () => {
     if (req.url === '/api/web-share/container.js') {
       res.setHeader('Content-Type', 'application/javascript')
       res.end(fs.existsSync(source) ? fs.readFileSync(source) : '')
+    } else if (req.url === '/home-server-logo.webp') {
+      res.setHeader('Content-Type', 'image/webp')
+      res.end(fs.readFileSync(path.join(__dirname, '../../../front_vue/public/home-server-logo.webp')))
     } else if (req.url.includes('/deleted.html')) {
       res.statusCode = 404
       res.end('not found')
@@ -79,7 +82,7 @@ test('评论使用当前昵称和头像，重置后不回退到历史违规快�
     await page.getByRole('button', {name: '查看讨论 1'}).waitFor()
     assert.equal(await page.getByText('旧违规昵称', {exact: true}).count(), 0)
     assert.ok(await page.getByText('👩🏽‍💻 当前昵称', {exact: true}).count() >= 2)
-    const picture = page.locator('hs-web-container img').first()
+    const picture = page.locator('hs-web-container .avatar img').first()
     const original = await picture.elementHandle()
     await picture.evaluate(image => image.dispatchEvent(new Event('error')))
     assert.equal(await original.evaluate(image => image.isConnected), false)
@@ -119,6 +122,70 @@ test('匿名只有固定菜单且原网页按钮可用，无评论请求或可�
     assert.equal(await page.evaluate(() => window.businessClicks), 1)
     assert.equal(state.requests.filter(url => url.includes('comment-threads')).length, 0)
     assert.equal(await page.getByRole('complementary', {name: '网页评论'}).count(), 0)
+  } finally { await page.close() }
+})
+
+test('普通增强网页自动显示整行导航，预留正文和锚点空间，缩放后更新高度', async () => {
+  const {page} = await setup({defer: true, identity: {project_name: '很长的项目名称'.repeat(20), display_name: '用户昵称'.repeat(15)}})
+  try {
+    const nav = page.getByRole('navigation', {name: '网页工具'})
+    await nav.getByRole('button', {name: '评论', exact: true}).waitFor()
+    assert.equal(await nav.getByRole('link', {name: '系统主页'}).getAttribute('href'), origin + '/')
+    assert.equal(await nav.locator('img.site-logo').evaluate(async img => { await img.decode(); return img.naturalWidth }), 120)
+    for (const width of [1440, 320, 800, 1280]) {
+      await page.setViewportSize({width, height: 850})
+      await page.waitForFunction(() => {
+        const menu = document.querySelector('hs-web-container').shadowRoot.querySelector('nav')
+        return getComputedStyle(document.documentElement).paddingTop === menu.offsetHeight + 'px'
+      })
+      const box = await nav.boundingBox()
+      assert.deepEqual([box.x, box.y, box.width], [0, 0, width])
+      assert.equal(await nav.evaluate(node => node.scrollWidth), width)
+      assert.equal(await nav.evaluate(node => getComputedStyle(node).boxShadow), 'none')
+      assert.equal((await page.locator('body').boundingBox()).y, box.height + 90)
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingTop), box.height + 'px')
+    }
+  } finally { await page.close() }
+})
+
+test('原有贴顶导航与作者已预留高度的增强网页都只让出一条菜单的空间', async () => {
+  const {page} = await setup()
+  try {
+    for (const position of ['fixed', 'sticky', 'manual']) {
+      const manual = position === 'manual'
+      const head = manual ? '<meta name="hs-toolbar" content="bar-v1"><style>body{padding-top:var(--hs-toolbar-height)}</style>' : ''
+      const content = html.replace('<title>', head + '<title>').replace('<body>',
+        '<body style="margin:0;height:2400px"><header style="position:' + (manual ? 'static' : position) + ';top:0;left:0;right:0">页内导航</header>')
+      await page.route('**/p/trip/' + position, route => route.fulfill({contentType: 'text/html; charset=utf-8', body: content}))
+      await page.goto(origin + '/p/trip/' + position)
+      const menu = await page.getByRole('navigation', {name: '网页工具'}).boundingBox()
+      assert.equal((await page.locator('header').boundingBox()).y, menu.height)
+      if (manual) continue
+      await page.evaluate(() => scrollTo(0, 500))
+      assert.equal((await page.locator('header').boundingBox()).y, menu.height)
+    }
+  } finally { await page.close() }
+})
+
+test('已接管平台菜单的旧页面不再叠加 Logo 和顶部留白', async () => {
+  const {page} = await setup()
+  try {
+    const themed = html.replace('<body>', `<body style="margin:0;padding-top:58px">
+      <script>
+        document.addEventListener('DOMContentLoaded', () => {
+          const shadow = document.querySelector('hs-web-container').shadowRoot
+          const style = document.createElement('style')
+          style.textContent = 'nav{height:58px}nav>a:first-child::before{content:"站点标志"}'
+          shadow.append(style)
+          document.body.classList.add('withTools')
+        })
+      </script>`).replace('<script src="/api/', '<script defer src="/api/')
+    await page.route('**/p/trip/themed', route => route.fulfill({contentType: 'text/html; charset=utf-8', body: themed}))
+    await page.goto(origin + '/p/trip/themed')
+    await page.getByRole('button', {name: '评论', exact: true}).waitFor()
+    assert.equal((await page.getByRole('navigation', {name: '网页工具'}).boundingBox()).height, 58)
+    assert.equal(await page.locator('nav .site-logo').isVisible(), false)
+    assert.equal((await page.locator('body').boundingBox()).y, 0)
   } finally { await page.close() }
 })
 
