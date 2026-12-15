@@ -231,14 +231,21 @@ func (s *Service) run(ctx context.Context, r *record) ([]Output, error) {
 	}
 	progress := func(_ int) { s.mu.Lock(); r.Done++; s.mu.Unlock() }
 	outputs := make([]Output, 0, len(r.plan.Sheets)+1)
-	for i, sheet := range r.plan.Sheets {
+	ext := map[string]string{"jpeg": "jpg", "png": "png", "webp": "webp"}[r.Options.Format]
+	for _, sheet := range r.plan.Sheets {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		item, err := s.encode(ctx, work, sheet, r.Options, i, r.doc, progress)
+		item, err := s.encode(ctx, work, sheet, r.Options, ext, r.doc, progress)
 		if err != nil {
 			return nil, err
 		}
+		suffix := "." + ext
+		if len(r.plan.Sheets) > 1 {
+			// A split long image takes the original page number of its first tile.
+			suffix = "-" + strconv.Itoa(item.Pages[0]) + suffix
+		}
+		item.Name = outputFilename(r.Name, suffix)
 		outputs = append(outputs, item)
 	}
 	if r.Options.Zip && len(outputs) > 1 {
@@ -246,6 +253,7 @@ func (s *Service) run(ctx context.Context, r *record) ([]Output, error) {
 		if err != nil {
 			return nil, err
 		}
+		zipped.Name = outputFilename(r.Name, ".zip")
 		outputs = append(outputs, zipped)
 	}
 	if !s.active(r.Owner) {

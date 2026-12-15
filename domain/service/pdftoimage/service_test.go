@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -185,6 +186,13 @@ func TestQueueAtomicLimitAndRestart(t *testing.T) {
 	require.ErrorIs(t, err, errors.ErrNotFound)
 }
 
+func TestOutputFilename(t *testing.T) {
+	require.Equal(t, "年报 v2.1-7.jpg", outputFilename("年报 v2.1.PdF", "-7.jpg"))
+	require.Equal(t, "a_b_c_.png", outputFilename("a:b?c\t.pdf", ".png"))
+	require.Equal(t, "PDF.zip", outputFilename(".pdf", ".zip"))
+	require.Equal(t, strings.Repeat("中", 82)+"-12.webp", outputFilename(strings.Repeat("中", 100)+".pdf", "-12.webp"))
+}
+
 func TestRenderAndRecover(t *testing.T) {
 	s := newService(t)
 	id := upload(t, s, fixture(), "ttl")
@@ -208,6 +216,10 @@ func TestRenderAndRecover(t *testing.T) {
 		require.NoError(t, <-checks)
 	}
 	for _, format := range []string{"png", "jpeg", "webp"} {
+		ext := format
+		if format == "jpeg" {
+			ext = "jpg"
+		}
 		for _, mode := range []string{"vertical", "horizontal", "separate"} {
 			t.Log(format, mode)
 			o := Options{Source: id, Request: mode + format, Mode: mode, Fit: "original", Gap: 12, Background: "white", Format: format, Quality: 92, Pages: []Page{{2, 0}, {1, 90}}, Zip: true, Size: Size{Unit: "dpi", Value: 72}}
@@ -243,6 +255,9 @@ func TestRenderAndRecover(t *testing.T) {
 				_, _, _, a := im.At(290, 150).RGBA()
 				require.Zero(t, a)
 			}
+			if mode != "separate" {
+				require.Equal(t, "中文."+ext, out.Name)
+			}
 			switch mode {
 			case "vertical":
 				require.Equal(t, 412, out.Height)
@@ -250,11 +265,16 @@ func TestRenderAndRecover(t *testing.T) {
 				require.Equal(t, 662, out.Width)
 			case "separate":
 				require.Len(t, result, 3)
+				require.Equal(t, "中文-2."+ext, out.Name)
+				require.Equal(t, "中文-1."+ext, result[1].Name)
 				z, item, err := s.Download(1, result[2].ID, false)
 				require.NoError(t, err)
+				require.Equal(t, "中文.zip", item.Name)
 				reader, err := zip.NewReader(z, item.Bytes)
 				require.NoError(t, err)
 				require.Len(t, reader.File, 2)
+				require.Equal(t, out.Name, reader.File[0].Name)
+				require.Equal(t, result[1].Name, reader.File[1].Name)
 				z.Close()
 			}
 			restored, err := New(s.cfg, s.Files, s.active)
@@ -262,6 +282,7 @@ func TestRenderAndRecover(t *testing.T) {
 			again, err := restored.Find(1, e.ID, "get")
 			require.NoError(t, err)
 			require.Equal(t, "completed", again.Status)
+			require.Equal(t, result, again.Outputs)
 			_, err = s.Find(1, e.ID, "delete")
 			require.NoError(t, err)
 			_, _, err = s.Download(1, out.ID, false)
@@ -302,6 +323,7 @@ func TestLargeRotatedPageAndThumbnail(t *testing.T) {
 	require.NoError(t, err)
 	r.cancel()
 	s.finish(r, "completed", "", result)
+	require.Equal(t, "中文.png", result[0].Name)
 	f, _, err := s.Download(1, result[0].ID, false)
 	require.NoError(t, err)
 	im, _, err := image.Decode(f)

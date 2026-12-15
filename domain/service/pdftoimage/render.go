@@ -15,6 +15,9 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/mcoder2014/home_server/errors"
@@ -28,6 +31,26 @@ type Output struct {
 	Width  int    `json:"width,omitempty"`
 	Height int    `json:"height,omitempty"`
 	Pages  []int  `json:"pages,omitempty"`
+}
+
+// Keep the page number and extension intact when a ZIP entry or download needs
+// to fit a 255-byte filename. Storage paths always use the generated ID.
+func outputFilename(source, suffix string) string {
+	stem := strings.TrimSuffix(source, filepath.Ext(source))
+	stem = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || strings.ContainsRune(`<>:"/\|?*`, r) {
+			return '_'
+		}
+		return r
+	}, stem)
+	if strings.Trim(stem, " .") == "" {
+		stem = "PDF"
+	}
+	for len(stem)+len(suffix) > 255 {
+		_, size := utf8.DecodeLastRuneInString(stem)
+		stem = stem[:len(stem)-size]
+	}
+	return stem + suffix
 }
 
 func canvas(ctx context.Context, file *os.File, sheet Sheet, bg string) (int, color.NRGBA, error) {
@@ -135,7 +158,7 @@ func writeWindow(ctx context.Context, file *os.File, stride, bands int, t Tile, 
 	return nil
 }
 
-func (s *Service) encode(ctx context.Context, dir string, sheet Sheet, o Options, index int, doc Document, progress func(int)) (Output, error) {
+func (s *Service) encode(ctx context.Context, dir string, sheet Sheet, o Options, ext string, doc Document, progress func(int)) (Output, error) {
 	raw := filepath.Join(dir, "image.raw")
 	file, err := os.OpenFile(raw, os.O_CREATE|os.O_TRUNC|os.O_RDWR, 0600)
 	if err != nil {
@@ -154,11 +177,6 @@ func (s *Service) encode(ctx context.Context, dir string, sheet Sheet, o Options
 		}
 		item.Pages = append(item.Pages, t.Number)
 		progress(t.Number)
-	}
-	ext := map[string]string{"jpeg": "jpg", "png": "png", "webp": "webp"}[o.Format]
-	item.Name = fmt.Sprintf("part_%03d.%s", index+1, ext)
-	if o.Mode == "separate" {
-		item.Name = fmt.Sprintf("%03d_p%04d.%s", index+1, item.Pages[0], ext)
 	}
 	path := filepath.Join(dir, item.ID)
 	opt := "[compression=4]"
@@ -194,7 +212,7 @@ func (s *Service) encode(ctx context.Context, dir string, sheet Sheet, o Options
 }
 
 func archive(ctx context.Context, dir string, outputs []Output) (Output, error) {
-	result := Output{ID: "tf_" + uuid.NewString(), Name: "images.zip"}
+	result := Output{ID: "tf_" + uuid.NewString()}
 	f, err := os.OpenFile(filepath.Join(dir, result.ID), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return Output{}, err
