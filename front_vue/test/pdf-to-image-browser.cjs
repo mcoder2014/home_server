@@ -49,7 +49,7 @@ for (const width of [1280, 390, 320]) {
       expires_at: '2026-01-02T12:00:00Z',
       total: 3,
       done: 3,
-      outputs: [{ name: 'part_001.jpg', width: 720, height: 3060, size_bytes: 72000, temp_file_id: 'tf_output' }]
+      outputs: [{ name: 'sample.jpg', width: 720, height: 3060, size_bytes: 72000, temp_file_id: 'tf_output' }]
     }
     const file = {
       temp_file_id: 'tf_source',
@@ -147,6 +147,7 @@ for (const width of [1280, 390, 320]) {
     assert.equal(submitted.size.value, 300)
     assert.equal(submitted.format, 'jpeg')
     assert.equal(await page.locator('.save-actions a').getAttribute('href'), '/api/temp-files/tf_output/content')
+    assert.equal(await page.locator('.save-actions a').getAttribute('download'), 'sample.jpg')
     await shot('done')
     await page.locator('.hist').click()
     await page.locator('.recent-link').click()

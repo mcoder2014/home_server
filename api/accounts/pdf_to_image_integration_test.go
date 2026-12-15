@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"image/png"
+	"mime"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,7 +58,7 @@ func TestHTTPPDFToImage(t *testing.T) {
 		fmt.Fprintf(&body, "%010d 00000 n \n", n)
 	}
 	fmt.Fprintf(&body, "trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", xref)
-	input := gin.H{"client_request_id": "input", "files": []gin.H{{"client_key": "1", "name": "sample.pdf", "purpose": "pdf_to_image", "retention": "after_use", "size_bytes": body.Len()}}}
+	input := gin.H{"client_request_id": "input", "files": []gin.H{{"client_key": "1", "name": "旅行手记 v2.1.PDF", "purpose": "pdf_to_image", "retention": "after_use", "size_bytes": body.Len()}}}
 	got := requireSuccess(t, f.request("POST", files, owner, input, nil))
 	id := object(got["files"].([]interface{})[0])["temp_file_id"].(string)
 	src := files + "/" + id + "/content"
@@ -88,6 +89,7 @@ func TestHTTPPDFToImage(t *testing.T) {
 	}
 	require.Equal(t, "completed", info["status"], "%v", info["message"])
 	out := object(info["outputs"].([]interface{})[0])
+	require.Equal(t, "旅行手记 v2.1.png", out["name"])
 	download := files + "/" + out["temp_file_id"].(string) + "/content"
 	requireDenied(t, f.request("GET", files+"/"+id, owner, nil, nil))
 	requireDenied(t, f.request("HEAD", download, nil, nil, nil))
@@ -96,7 +98,12 @@ func TestHTTPPDFToImage(t *testing.T) {
 	partial := f.request("GET", download, owner, nil, map[string]string{"Range": "bytes=0-2"})
 	require.Equal(t, 206, partial.Status)
 	require.Len(t, partial.Raw, 3)
-	image, err := png.Decode(bytes.NewReader(f.request("GET", download, owner, nil, nil).Raw))
+	response := f.request("GET", download, owner, nil, nil)
+	disposition, params, err := mime.ParseMediaType(response.Header.Get("Content-Disposition"))
+	require.NoError(t, err)
+	require.Equal(t, "attachment", disposition)
+	require.Equal(t, out["name"], params["filename"])
+	image, err := png.Decode(bytes.NewReader(response.Raw))
 	require.NoError(t, err)
 	require.Equal(t, 240, image.Bounds().Dx())
 	require.Equal(t, 360, image.Bounds().Dy())
