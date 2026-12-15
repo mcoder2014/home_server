@@ -33,6 +33,15 @@ jobs:
       with:
         go-version: '1.21.12'
 
+    - name: Test PDF rendering and private temporary files
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y --no-install-recommends poppler-utils libvips-tools qpdf
+        export HS_PDF_SANDBOX="$RUNNER_TEMP/pdf-render-sandbox"
+        echo "HS_PDF_SANDBOX=$HS_PDF_SANDBOX" >> "$GITHUB_ENV"
+        cc -Wall -Wextra -Werror -O2 deploy/pi/pdf-render-sandbox.c -o "$HS_PDF_SANDBOX"
+        go test -race ./domain/service/tempfiles ./domain/service/pdftoimage ./api/pdftoimage
+
     - name: Create isolated integration databases
       run: |
         docker exec -i ${{ job.services.mariadb.id }} mariadb -uroot -pci-isolated-root <<'SQL'

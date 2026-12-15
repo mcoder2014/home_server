@@ -116,3 +116,27 @@ analytics:
 blogs:
   enabled: false
   storage_root: /var/lib/home_server/blogs
+# 两个目录须为同一文件系统上互相独立的私有目录，权限 0700。
+temp_files:
+  enabled: false
+  storage_root: /var/lib/home_server/temp-files
+  chunk_bytes: 16777216
+  upload_ttl_hours: 24
+
+pdf_to_image:
+  enabled: false
+  work_root: /var/lib/home_server/pdf-to-image
+  sandbox_path: /opt/home_server/current/bin/pdf-render-sandbox
+  tools_root: "" # 为空时使用 /usr/bin 下的 qpdf 和 vips
+  max_file_bytes: 2147483648
+  max_pages: 10000
+  max_dpi: 1200
+  max_image_pixels: 1000000000
+  max_png_edge: 500000
+  render_workers: 2
+  preview_workers: 1
+  max_pending_exports_per_user: 1000
+  stall_timeout_seconds: 900
+  source_ttl_seconds: 7200
+  source_max_ttl_seconds: 86400
+  result_ttl_seconds: 86400

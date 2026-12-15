@@ -49,6 +49,8 @@ type Config struct {
 	WebDAV struct {
 		SharePath string `json:"share_path" yaml:"share_path"`
 	} `json:"webdav" yaml:"webdav"`
+	TempFiles   TempFilesConfig   `json:"-" yaml:"temp_files"`
+	PDFToImage  PDFToImageConfig  `json:"-" yaml:"pdf_to_image"`
 	WebProjects WebProjectsConfig `json:"web_projects" yaml:"web_projects"`
 	Manuals     ManualsConfig     `json:"manuals" yaml:"manuals"`
 	FileSharing FileSharingConfig `json:"file_sharing" yaml:"file_sharing"`

@@ -139,3 +139,7 @@ sudo systemctl enable home_server.target home_server.service home_server_fronten
 前后端须使用同一源码提交构建。更新 `/etc/home_server/locations/web_projects_locations.conf`，沿用现有可信代理变量；同步将两个 TLS 网关模板的 `/p/` location 配置应用到实际站点，关闭该路径访问日志与错误日志，增加 `Referrer-Policy: no-referrer`。分别运行 Nginx 配置检查再 reload。保留旧 release 和配置副本用于未发布新策略前的程序回滚。
 
 验收应覆盖：网页配置下限为 4、3 位口令拒绝、4 位口令成功、提高下限后旧密码仍有效；带码链接正确及错误两种情况、地址栏删除所有 code 参数、保留其他参数与片段、原有 Cookie/所有者场景以及仅自己可见的权限约束。
+
+## PDF 转图片
+
+见[配置与验收步骤](../../docs/specs/pdf-to-image/implementation.md)。将 `config/nginx/pdf_to_image_locations.conf` 安装到 `/etc/home_server/locations/`，部署副本中把 `$scheme` 和 `$remote_addr` 分别替换为 `$cq_forwarded_proto` 和 `$cq_client_ip`，保留可信代理映射。检查登录、写请求的 CSRF 和 16 MiB 分片能通过两层代理。发布包需包含 `bin/pdf-render-sandbox` 和渲染依赖，启用前以服务账号检查隔离与渲染。配置默认关闭，无数据库迁移。

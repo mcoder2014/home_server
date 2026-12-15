@@ -6,6 +6,7 @@
       <router-link to="/" :class="{active: $route.path === '/'}">首页</router-link>
       <router-link v-if="user && $store.state.modules.blogs" to="/blogs" :class="{active: $route.path === '/blogs'}">文章收藏</router-link>
       <router-link v-if="filesAvailable" to="/files" :class="{active: $route.path === '/files'}">文件分享</router-link>
+      <router-link v-if="user && $store.state.modules.pdf_to_image" to="/pdf-to-image" :class="{active: $route.path === '/pdf-to-image'}">PDF 转图片</router-link>
       <router-link to="/web-share" :class="{active: /^\/(web-share|web-projects)/.test($route.path)}">网页托管</router-link>
       <router-link v-if="manualsAvailable" to="/manuals" :class="{active: $route.path.startsWith('/manuals')}">说明书管理</router-link>
       <router-link v-if="user?.library_enabled && user?.capabilities?.library !== false" to="/book/list" :class="{active: $route.path.startsWith('/book/')}">家庭藏书</router-link>

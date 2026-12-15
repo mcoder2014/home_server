@@ -1,0 +1,16 @@
+flowchart TB
+    U["手机或电脑 · 登录用户"] --> F["临时文件 · 批量登记、分片上传"]
+    F --> P["PDF 转图片 · 读取原件 ID、解析、选页"]
+    P --> T["按需生成缩略图"]
+    P --> Q["PDF 导出队列 · 仅本功能使用"]
+    Q --> R["Poppler 与 libvips · 渲染、拼接、编码"]
+    R --> O["PDF 导出清单 · 记录顺序与结果文件 ID"]
+    O --> D["临时文件 · 鉴权下载成品、按期清理"]
+    classDef user fill:#f4f3ef,stroke:#a69f94,color:#3b4440
+    classDef common fill:#e0f1eb,stroke:#478575,color:#154e40
+    classDef pdf fill:#eaf3ff,stroke:#7a97b3,color:#193f63
+    classDef processor fill:#fff0dc,stroke:#c2863b,color:#7b4416
+    class U user
+    class F,D common
+    class P,Q,O,T pdf
+    class R processor

@@ -36,6 +36,12 @@
           <p>上传一次，创建多条独立链接。<br>限制访问人、口令、时间与次数。</p>
           <span class="service-link">管理我的文件 <el-icon><ArrowRight /></el-icon></span>
         </router-link>
+        <router-link v-if="$store.state.userInfo && $store.state.modules.pdf_to_image" class="service-card pdf-card" to="/pdf-to-image">
+          <div class="service-top"><span class="service-icon"><el-icon :size="26"><Picture /></el-icon></span><span class="service-label">PDF TO IMAGE</span></div>
+          <h3>PDF 转图片</h3>
+          <p>逐页导出高清图片，<br>或把选中的页面拼成长图。</p>
+          <span class="service-link">选择 PDF <el-icon><ArrowRight /></el-icon></span>
+        </router-link>
         <router-link class="service-card" :class="{'service-featured': !filesAvailable}" to="/web-share">
           <div class="service-top"><span class="service-icon"><el-icon :size="25"><Monitor /></el-icon></span><span class="service-label">WEB HOSTING</span></div>
           <h3>网页托管</h3>
@@ -75,11 +81,11 @@
 <script>
 import MyHeader from '../components/MyHeader'
 import UserIdentity from '@/components/UserIdentity.vue'
-import {ArrowRight, Document, FolderOpened, Key, Monitor, Plus, Reading} from '@element-plus/icons-vue'
+import {ArrowRight, Document, FolderOpened, Key, Monitor, Picture, Plus, Reading} from '@element-plus/icons-vue'
 
 export default {
   name: 'MyIndex',
-  components: {MyHeader, UserIdentity, Monitor, Plus, Reading, Document, FolderOpened, Key, ArrowRight},
+  components: {MyHeader, UserIdentity, Monitor, Picture, Plus, Reading, Document, FolderOpened, Key, ArrowRight},
   created() { this.$store.dispatch('loadBootstrap').catch(() => {}) },
   computed: {
     libraryAvailable() { return this.$store.state.userInfo?.library_enabled && this.$store.state.userInfo?.capabilities?.library !== false },
@@ -124,6 +130,9 @@ export default {
 .service-card h3 { font-size: 20px; font-weight: 650; margin: 0 0 10px; }
 .service-card p { font-size: 13px; line-height: 1.9; color: var(--text-secondary); margin: 0 0 26px; }
 .service-link { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 550; margin-top: auto; }
+.pdf-card { background: linear-gradient(127deg,#fafffb,#edf7f1); border-color: #b1d3c4; }
+.pdf-card .service-icon { background:#dcefe5; color:#1c705f; }
+.pdf-card .service-label { color:#3a7969; }
 .service-featured { background: #213e37; border-color: #213e37; color: #fff; }
 .service-featured .service-icon { background: #ffffff12; color: #c7dfcf; }
 .service-featured .service-label { color: #a6bdb0; }

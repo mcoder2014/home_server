@@ -21,7 +21,7 @@ const store = createStore({
         site: {title: 'CQ Home Server', notice: ''},
         sharePasswordPolicy: {min_length: 8, code_length: 6},
         registration: {enabled: false, monthly_limit: 3, ttl_days: 7},
-        modules: {manuals: false, file_sharing: false},
+        modules: {manuals: false, file_sharing: false, pdf_to_image: false},
         bootstrapLoaded: false,
         isbn: '',
     },

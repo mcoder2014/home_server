@@ -11,6 +11,7 @@ import (
 	"github.com/mcoder2014/home_server/api/manuals"
 	"github.com/mcoder2014/home_server/api/middleware"
 	"github.com/mcoder2014/home_server/api/passport"
+	"github.com/mcoder2014/home_server/api/pdftoimage"
 	"github.com/mcoder2014/home_server/api/webdav"
 	"github.com/mcoder2014/home_server/api/webprojects"
 	"github.com/mcoder2014/home_server/config"
@@ -39,6 +40,7 @@ func InitRouter() error {
 			// 静态网页托管相关接口
 			webprojects.InitRouter,
 			manuals.InitRouter,
+			pdftoimage.InitRouter,
 			blogs.InitRouter,
 			fileshare.InitRouter,
 			auth.InitRouter,

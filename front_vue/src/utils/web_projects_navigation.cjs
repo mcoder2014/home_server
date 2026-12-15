@@ -50,6 +50,7 @@ function normalizeInternalRedirect(value, inheritedHash = '') {
         && !parsed.pathname.startsWith('/web-projects/')
         && parsed.pathname !== '/manuals'
         && !/^\/manuals\/(?:new|[1-9][0-9]*(?:\/edit)?)$/.test(parsed.pathname)
+        && parsed.pathname !== '/pdf-to-image'
         && parsed.pathname !== '/files'
         && !/^\/s\/[A-Za-z0-9_-]{32,128}$/.test(parsed.pathname)) {
         return '/'
